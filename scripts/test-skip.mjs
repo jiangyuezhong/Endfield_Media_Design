@@ -1,0 +1,10 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+await page.goto('http://127.0.0.1:8787/rhinelab/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(3500);
+console.log('before skip:', await page.getAttribute('#stage', 'data-mode'));
+await page.click('#skip');
+await page.waitForTimeout(600);
+console.log('after skip:', await page.getAttribute('#stage', 'data-mode'));
+await browser.close();

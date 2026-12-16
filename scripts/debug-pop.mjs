@@ -1,0 +1,16 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.on('console', (m) => console.log('CONSOLE', m.type(), m.text()));
+page.on('pageerror', (e) => console.log('PAGEERROR', String(e).slice(0, 300)));
+const lib = await (await fetch('http://127.0.0.1:8787/api/library')).json();
+const ac = lib.collections.find((c) => c.counts.tracks > 0);
+await page.goto('http://127.0.0.1:8787/folder/' + encodeURIComponent(ac.id), { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+await page.click('[data-track-index]');
+await page.waitForTimeout(1200);
+await page.evaluate(() => document.getElementById('p-viz-toggle').click());
+await page.waitForTimeout(300);
+console.log('pop hidden:', await page.evaluate(() => document.getElementById('viz-pop').hidden));
+console.log('pop rect:', await page.evaluate(() => { const r = document.getElementById('viz-pop').getBoundingClientRect(); return { w: r.width, h: r.height, bottom: r.bottom }; }));
+await browser.close();

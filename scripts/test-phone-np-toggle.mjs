@@ -1,0 +1,28 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 420, height: 860 } });
+await page.goto('http://127.0.0.1:8790/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+const href = await page.evaluate(async () => {
+  const lib = await (await fetch('/api/library')).json();
+  const c = lib.collections.find((c) => c.counts.tracks > 0);
+  return '/folder/' + encodeURIComponent(c.id);
+});
+await page.goto('http://127.0.0.1:8790' + href, { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+await page.click('[data-track-index]');
+await page.waitForTimeout(700);
+console.log('toggle visible on mobile:', await page.isVisible('#p-viz-toggle'));
+await page.click('#p-viz-toggle');
+await page.waitForTimeout(300);
+await page.click('#player-title');
+await page.waitForTimeout(900);
+console.log('np wrap hidden after off:', await page.evaluate(() => document.getElementById('np-viz-wrap').hidden));
+await page.click('#np-close');
+await page.click('#p-viz-toggle');
+await page.waitForTimeout(300);
+await page.click('#player-title');
+await page.waitForTimeout(900);
+console.log('np wrap visible after on:', await page.evaluate(() => !document.getElementById('np-viz-wrap').hidden));
+await page.screenshot({ path: 'docs/screens/188-phone-np-viz-toggle.png' });
+await browser.close();

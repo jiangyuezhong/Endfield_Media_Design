@@ -1,0 +1,33 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const context = await browser.newContext({ viewport: { width: 420, height: 860 } });
+await context.request.post('http://127.0.0.1:8787/api/auth/login', { data: { username: 'qa-temp', password: 'qa-temp-123' } });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto('http://127.0.0.1:8787/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+console.log('header chip gone:', await page.evaluate(() => !document.querySelector('.plugin-mobile')));
+console.log('tab fonts:', await page.evaluate(() => {
+  const a = document.querySelector('.ef-tabbar a');
+  const b = document.getElementById('plugin-mobile');
+  const smallA = a.querySelector('small');
+  const smallB = b.querySelector('small');
+  const pick = (el) => { const s = getComputedStyle(el); return [s.fontFamily.split(',')[0], s.fontSize, s.fontWeight, s.letterSpacing].join(' | '); };
+  return { tab: pick(a), plugin: pick(b), smallTab: pick(smallA), smallPlugin: pick(smallB) };
+}));
+console.log('tabbar cols:', await page.evaluate(() => getComputedStyle(document.querySelector('.ef-tabbar')).gridTemplateColumns));
+await page.screenshot({ path: 'docs/screens/263-mobile-tabbar.png' });
+await page.click('#plugin-mobile');
+await page.waitForTimeout(800);
+console.log('sheet:', await page.evaluate(() => {
+  const m = document.getElementById('plugin-menu');
+  const r = m.getBoundingClientRect();
+  return { hidden: m.hidden, y: Math.round(r.y), w: Math.round(r.width), items: [...m.querySelectorAll('.plugin-item strong')].map((n) => n.textContent) };
+}));
+await page.screenshot({ path: 'docs/screens/264-mobile-tab-sheet.png' });
+await page.click('.plugin-item');
+await page.waitForTimeout(1000);
+console.log('dialog open:', await page.evaluate(() => document.getElementById('sdwebui').open));
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+await browser.close();

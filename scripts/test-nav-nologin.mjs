@@ -1,0 +1,20 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto('http://127.0.0.1:8787/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+await page.click('#plugin-nav');
+await page.waitForTimeout(600);
+console.log('desktop menu:', await page.evaluate(() => {
+  const m = document.getElementById('plugin-menu');
+  const r = m.getBoundingClientRect();
+  return { hidden: m.hidden, rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w || r.width), h: Math.round(r.height) }, text: m.textContent.trim().slice(0, 30) };
+}));
+await page.click('#plugin-nav');
+await page.waitForTimeout(300);
+console.log('closed on second click:', await page.evaluate(() => document.getElementById('plugin-menu').hidden));
+const mobile = await browser.newPage({ viewport: { width: 420, height: 860 } });
+await mobile.goto('http://127.0.0.1:8787/', { waitUntil: 'networkidle' });
+await mobile.waitForTimeout(500);
+console.log('mobile chip font:', await mobile.evaluate(() => getComputedStyle(document.getElementById('plugin-mobile')).fontSize));
+await browser.close();

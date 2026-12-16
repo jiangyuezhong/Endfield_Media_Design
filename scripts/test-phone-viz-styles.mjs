@@ -1,0 +1,33 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 420, height: 860 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto('http://127.0.0.1:8790/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+const href = await page.evaluate(async () => {
+  const lib = await (await fetch('/api/library')).json();
+  const c = lib.collections.find((c) => c.counts.tracks > 0);
+  return '/folder/' + encodeURIComponent(c.id);
+});
+await page.goto('http://127.0.0.1:8790' + href, { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+console.log('player strip gone:', await page.evaluate(() => !document.getElementById('p-viz')));
+await page.click('[data-track-index]');
+await page.waitForTimeout(700);
+await page.click('#player-title');
+await page.waitForTimeout(1200);
+await page.click('[data-viz-style="ring"]');
+await page.waitForTimeout(700);
+console.log('ring height:', await page.evaluate(() => document.getElementById('np-viz').clientHeight));
+await page.screenshot({ path: 'docs/screens/193-phone-np-viz-ring.png' });
+await page.evaluate(() => {
+  const r = document.getElementById('np-viz-sens');
+  r.value = '2.0';
+  r.dispatchEvent(new Event('input', { bubbles: true }));
+});
+await page.waitForTimeout(500);
+console.log('sens label:', await page.textContent('#np-viz-sens-value'), '| stored:', await page.evaluate(() => localStorage.getItem('efmdVizSens')));
+await page.screenshot({ path: 'docs/screens/194-phone-np-viz-sens.png' });
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+await browser.close();

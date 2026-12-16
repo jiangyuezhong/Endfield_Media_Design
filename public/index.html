@@ -1,0 +1,481 @@
+﻿<!doctype html>
+<html lang="zh-CN" data-ef-accent="amber" data-ef-paper="warm" data-ef-cut="standard" data-ef-ground="contours" data-ef-density="standard" data-ef-motion="full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>EFMD · 本地媒资库</title>
+  <meta name="description" content="局域网内的本地图像与音乐库。按文件夹归档，按时间翻阅。" />
+  <meta name="theme-color" content="#F3F1EA" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1B1A17" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const q = new URLSearchParams(location.search);
+      const forced = q.get('theme');
+      const t = forced === 'light' || forced === 'dark' ? forced : localStorage.getItem('theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preload" href="/assets/Saira.ttf" as="font" type="font/ttf" crossorigin />
+  <script src="/assets/variant.js"></script>
+  <link rel="stylesheet" href="/assets/endfield.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="ef ef-contours">
+  <a class="skip-link" href="#app">跳到主要内容</a>
+  <div class="ef-tri" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="site-head">
+    <a class="brand" href="/" data-link aria-label="EFMD 本地媒资库，回到首页">
+      <span class="brand-seal" aria-hidden="true">E</span>
+      <span class="brand-text">EFMD<small>LOCAL ARCHIVE / 本地媒资库</small></span>
+    </a>
+    <nav class="main-nav" aria-label="主导航">
+      <a href="/" data-nav="home" data-link><small>Library</small>资料库</a>
+      <a href="/rhinelab/" data-nav="terminal"><small>Archive</small>RhineLab</a>
+      <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
+    <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
+      <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
+      <div class="nav-plugins" data-no-i18n>
+        <button type="button" id="plugin-nav" aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
+        <div class="plugin-menu" id="plugin-menu" hidden><p class="ef-empty">加载中…</p></div>
+      </div>
+    </nav>
+    <div class="head-util">
+      <label class="lang-picker" data-no-i18n title="Language / 语言">
+        <span class="lang-ai" data-language-ai hidden>AI</span>
+        <select id="lang-select" aria-label="Language / 语言">
+          <option value="zh">中文（原文）</option>
+          <option value="en">English · AI translation</option>
+          <option value="ja">日本語 · AI 翻訳</option>
+          <option value="fr">Français · Traduction IA</option>
+          <option value="de">Deutsch · KI-Übersetzung</option>
+          <option value="ru">Русский · ИИ-перевод</option>
+        </select>
+      </label>
+      <span class="net-state" id="net-state" title="本地服务状态"><i aria-hidden="true"></i><span id="net-state-label">连接中</span></span>
+      <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false">
+        <span class="theme-icon" aria-hidden="true"></span><span data-theme-label>夜间</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1">
+    <div class="boot" role="status" aria-live="polite">
+      <p class="ef-eyebrow slash">EFMD / LOCAL ARCHIVE</p>
+      <p class="boot-title">正在读取媒体库</p>
+      <div class="ef-progress is-unknown" aria-label="正在读取媒体库"><span class="ef-eyebrow">SYNCING / 读取中</span><i></i></div>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="foot-brand"><b>EFMD</b><span>LOCAL ARCHIVE</span></div>
+    <div class="foot-fields">
+      <span>媒体库 <b id="foot-root">library</b></span>
+      <span>扫描 <b id="foot-scan">—</b></span>
+      <span>发现 UDP 45888</span>
+      <span>仅内网</span>
+    </div>
+    <div class="foot-version" id="foot-version">v1.1.0</div>
+  </footer>
+
+  <div class="player" id="player" hidden aria-label="音乐播放器">
+    <canvas class="p-viz" id="p-viz" aria-hidden="true"></canvas>
+    <button class="player-art" id="player-art-btn" type="button" aria-label="展开正在播放">
+      <img id="player-art" alt="" />
+      <span class="player-art-fallback" aria-hidden="true">EF</span>
+    </button>
+    <div class="player-meta">
+      <p class="ef-eyebrow">Now playing</p>
+      <button class="player-title" id="player-title" type="button">—</button>
+      <p class="player-artist" id="player-artist">—</p>
+    </div>
+    <div class="player-main">
+      <div class="player-buttons">
+        <button class="pbtn" id="p-prev" type="button" aria-label="上一首" title="上一首">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+        </button>
+        <button class="pbtn play" id="p-play" type="button" aria-label="播放" title="播放">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        </button>
+        <button class="pbtn" id="p-next" type="button" aria-label="下一首" title="下一首">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+        </button>
+      </div>
+      <div class="player-timeline">
+        <time id="p-cur">0:00</time>
+        <input id="p-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
+        <time id="p-dur">0:00</time>
+      </div>
+    </div>
+    <div class="player-extra">
+      <span class="player-quality" id="p-quality">—</span>
+      <button class="pbtn text" id="p-lyrics" type="button" aria-label="查看歌词" title="查看歌词">词</button>
+      <button class="pbtn text" id="p-viz-toggle" type="button" aria-label="频谱可视化" title="频谱可视化" aria-pressed="true">谱</button>
+      <div class="player-vol">
+        <button class="pbtn" id="p-mute" type="button" aria-label="静音" title="静音">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12"/></svg>
+        </button>
+        <input id="p-vol" type="range" min="0" max="100" step="1" value="80" aria-label="音量" />
+      </div>
+      <button class="pbtn" id="p-close" type="button" aria-label="停止播放" title="停止播放">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <nav class="ef-tabbar mobile-tabbar" aria-label="主要导航">
+    <a href="/" data-nav="home" data-link><small>Library</small>资料库</a>
+    <a href="/rhinelab/" data-nav="terminal"><small>Archive</small>RhineLab</a>
+    <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
+    <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
+    <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
+    <button type="button" class="plugin-tab" id="plugin-mobile" data-no-i18n aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
+  </nav>
+
+  <dialog class="viewer" id="viewer" aria-labelledby="viewer-title">
+    <div class="viewer-top">
+      <div class="viewer-heading">
+        <p class="ef-eyebrow slash" id="viewer-count">IMAGE / 01</p>
+        <h2 id="viewer-title">—</h2>
+      </div>
+      <div class="viewer-fields" id="viewer-fields">—</div>
+      <button class="viewer-ai" id="viewer-ai" type="button" data-no-i18n>AI 重绘</button>
+      <a class="viewer-download" id="viewer-download" href="#" download>下载原图 ↓</a>
+      <button class="icon-close" type="button" id="viewer-close" aria-label="关闭查看器">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+    <div class="viewer-stage" id="viewer-stage">
+      <img id="viewer-img" alt="" />
+      <p class="viewer-empty" id="viewer-empty" hidden>这张图片无法显示。</p>
+    </div>
+    <div class="viewer-bottom">
+      <button class="ef-btn small" type="button" id="viewer-prev">上一张</button>
+      <p class="ef-field" id="viewer-hint">← → 切换 │ Esc 关闭</p>
+      <button class="ef-btn small" type="button" id="viewer-next">下一张</button>
+    </div>
+    <div class="media-notes">
+      <label class="ef-eyebrow slash" for="viewer-note">Notes / 笔记</label>
+      <div class="media-notes-row">
+        <textarea id="viewer-note" rows="2" placeholder="给这张图片写点笔记…" aria-label="图片笔记"></textarea>
+        <button class="ef-btn small" type="button" id="viewer-note-save">保存</button>
+      </div>
+      <p class="ef-field" id="viewer-note-state"></p>
+    </div>
+  </dialog>
+
+  <dialog class="nowplaying" id="nowplaying" aria-labelledby="np-heading">
+    <div class="np-shell">
+      <header class="np-head">
+        <div>
+          <p class="ef-eyebrow slash">Now Playing / <span id="np-folder">—</span></p>
+          <h2 id="np-heading">正在播放</h2>
+        </div>
+        <a class="viewer-download" id="np-download" href="#" download>下载音频 ↓</a>
+        <button class="icon-close" type="button" id="np-close" aria-label="关闭正在播放">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <div class="np-body">
+        <div class="np-left">
+          <div class="np-cover">
+            <img id="np-art" alt="" />
+            <span class="np-art-fallback" aria-hidden="true">EF</span>
+          </div>
+          <div class="np-meta">
+            <p class="ef-eyebrow" id="np-index">TRACK 01 / 03</p>
+            <h3 id="np-title">—</h3>
+            <p class="np-artist" id="np-artist">—</p>
+            <ul class="ef-facts np-facts">
+              <li id="np-album">—</li>
+              <li id="np-year">—</li>
+              <li id="np-duration">—</li>
+            </ul>
+            <div class="media-notes np-notes">
+              <label class="ef-eyebrow slash" for="np-note">Notes / 笔记</label>
+              <textarea id="np-note" rows="3" placeholder="给这首歌写点笔记…" aria-label="音乐笔记"></textarea>
+              <div class="media-notes-row np-notes-foot">
+                <p class="ef-field" id="np-note-state"></p>
+                <button class="ef-btn small" type="button" id="np-note-save">保存笔记</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="np-right">
+          <div class="np-viz-wrap" id="np-viz-wrap">
+            <div class="np-viz-tools">
+              <span class="ef-eyebrow slash">Spectrum / 频谱</span>
+              <div class="viz-styles" role="group" aria-label="频谱样式">
+                <button type="button" data-viz-style="bars" class="active">柱条</button>
+                <button type="button" data-viz-style="wave">波形</button>
+              </div>
+              <label class="viz-sens" for="np-viz-sens">灵敏度
+                <input type="range" id="np-viz-sens" min="0.4" max="2.4" step="0.1" value="1" />
+                <span id="np-viz-sens-value">1.0×</span>
+              </label>
+            </div>
+            <canvas class="np-viz" id="np-viz" aria-hidden="true"></canvas>
+          </div>
+          <div class="np-lyrics-head">
+            <span class="ef-eyebrow slash">Lyrics / 歌词</span>
+            <span class="ef-field" id="np-lyrics-state">—</span>
+          </div>
+          <div class="np-lyrics" id="np-lyrics" tabindex="0" aria-label="歌词，按时间同步">
+            <p class="ef-empty">还没有加载歌词。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+
+  <dialog class="videoplayer" id="videoplayer" aria-labelledby="video-title">
+    <div class="vp-shell">
+      <header class="np-head">
+        <div>
+          <p class="ef-eyebrow slash">Video / <span id="video-folder">—</span></p>
+          <h2 id="video-title">视频播放</h2>
+        </div>
+        <a class="viewer-download" id="video-download" href="#" download>下载视频 ↓</a>
+        <button class="icon-close" type="button" id="video-close" aria-label="关闭视频">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <div class="vp-body">
+        <div class="vp-stage">
+          <video id="video-el" controls playsinline preload="metadata"></video>
+          <p class="vp-empty" id="video-empty" hidden>这个视频暂时无法播放。</p>
+        </div>
+        <aside class="vp-meta">
+          <p class="ef-eyebrow" id="video-index">VIDEO 01 / 01</p>
+          <h3 id="video-name">—</h3>
+          <ul class="ef-facts np-facts">
+            <li id="video-dims">—</li>
+            <li id="video-duration">—</li>
+            <li id="video-codec">—</li>
+          </ul>
+          <div class="media-notes np-notes">
+            <label class="ef-eyebrow slash" for="video-note">Notes / 笔记</label>
+            <textarea id="video-note" rows="3" placeholder="给这段视频写点笔记…" aria-label="视频笔记"></textarea>
+            <div class="media-notes-row np-notes-foot">
+              <p class="ef-field" id="video-note-state"></p>
+              <button class="ef-btn small" type="button" id="video-note-save">保存笔记</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="viz-pop" id="viz-pop" hidden>
+    <div class="viz-pop-head">
+      <span class="ef-eyebrow slash">Spectrum / 频谱</span>
+      <label class="viz-switch"><input type="checkbox" id="viz-pop-on" checked /><span>开启</span></label>
+    </div>
+    <div class="viz-styles" role="group" aria-label="频谱样式">
+      <button type="button" data-viz-style="bars">柱条</button>
+      <button type="button" data-viz-style="wave">波形</button>
+    </div>
+    <label class="viz-sens" for="viz-pop-sens">灵敏度
+      <input type="range" id="viz-pop-sens" min="0.4" max="2.4" step="0.1" value="1" />
+      <span id="viz-pop-sens-value">1.0×</span>
+    </label>
+  </div>
+
+  <dialog class="sd-dialog" id="sdwebui" aria-labelledby="sd-title">
+    <div class="sd-shell">
+      <header class="np-head">
+        <div>
+          <p class="ef-eyebrow slash">Stable Diffusion / <span id="sd-mode">TXT2IMG</span></p>
+          <h2 id="sd-title">AI 生成</h2>
+        </div>
+        <span class="sd-badge" id="sd-badge">未连接</span>
+        <button class="icon-close" type="button" id="sd-close" aria-label="关闭生成窗口">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <div class="sd-body">
+        <form class="sd-form" id="sd-form">
+          <label class="sd-field">提示词
+            <textarea id="sd-prompt" rows="3" placeholder="例如：晚上七点的海边，旧望远镜，胶片质感" data-no-i18n></textarea>
+          </label>
+          <label class="sd-field">负向提示词
+            <textarea id="sd-negative" rows="2" placeholder="lowres, blurry, watermark…" data-no-i18n></textarea>
+          </label>
+          <div class="sd-grid">
+            <label class="sd-field">模型<select id="sd-model"></select></label>
+            <label class="sd-field">采样器<select id="sd-sampler"></select></label>
+          </div>
+          <div class="sd-grid tight">
+            <label class="sd-field">步数<input id="sd-steps" type="number" min="1" max="150" value="22" /></label>
+            <label class="sd-field">宽<input id="sd-width" type="number" min="64" max="2048" step="64" value="512" /></label>
+            <label class="sd-field">高<input id="sd-height" type="number" min="64" max="2048" step="64" value="512" /></label>
+            <label class="sd-field">CFG<input id="sd-cfg" type="number" min="1" max="30" step="0.5" value="7" /></label>
+            <label class="sd-field">批次<input id="sd-batch" type="number" min="1" max="8" value="1" /></label>
+            <label class="sd-field">种子<input id="sd-seed" type="number" value="-1" /></label>
+          </div>
+          <div class="sd-grid">
+            <label class="sd-field">保存到文件夹<input id="sd-folder" value="AI 生成" data-no-i18n /></label>
+            <label class="sd-check"><input type="checkbox" id="sd-save" checked /> 保存进媒体库</label>
+          </div>
+          <div class="sd-actions">
+            <button class="ef-btn" type="submit" id="sd-generate">生成</button>
+            <button class="ef-btn small" type="button" id="sd-ping">检查连接</button>
+            <span class="sd-status" id="sd-status"></span>
+          </div>
+          <div class="sd-progress" id="sd-progress" hidden>
+            <div class="sd-progress-bar"><i id="sd-progress-fill"></i></div>
+            <span id="sd-progress-text">0%</span>
+          </div>
+        </form>
+        <section class="sd-results" id="sd-results" aria-live="polite">
+          <p class="ef-empty">生成结果会显示在这里；勾选保存后会直接归档进媒体库。</p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="nt-dialog" id="netease" aria-labelledby="nt-title">
+    <div class="nt-shell">
+      <header class="np-head">
+        <div>
+          <p class="ef-eyebrow slash">NetEase Cloud Music</p>
+          <h2 id="nt-title">网易云音乐</h2>
+        </div>
+        <span class="sd-badge" id="nt-badge">未连接</span>
+        <button class="icon-close" type="button" id="nt-close" aria-label="关闭网易云面板">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <div class="nt-body">
+        <div class="nt-account">
+          <span id="nt-account">未登录 · 匿名</span>
+          <button class="ef-btn small" type="button" id="nt-login">扫码登录</button>
+          <button class="ef-btn small" type="button" id="nt-logout" hidden>退出</button>
+        </div>
+        <div class="nt-qr" id="nt-qr" hidden>
+          <img id="nt-qr-img" alt="网易云登录二维码" />
+          <div class="nt-qr-side">
+            <p id="nt-qr-status">打开网易云音乐 App → 扫一扫</p>
+            <button class="ef-btn small" type="button" id="nt-qr-refresh">刷新二维码</button>
+          </div>
+        </div>
+        <form class="nt-search" id="nt-form">
+          <input id="nt-query" type="search" placeholder="搜索歌曲、歌手、专辑" autocomplete="off" data-no-i18n />
+          <button class="ef-btn" type="submit">搜索</button>
+          <label class="sd-field nt-folder">保存到<input id="nt-folder" value="网易云" data-no-i18n /></label>
+          <label class="sd-field nt-level">音质
+            <select id="nt-level">
+              <option value="standard">标准</option>
+              <option value="higher">较高</option>
+              <option value="exhigh" selected>极高</option>
+              <option value="lossless">无损（需会员）</option>
+            </select>
+          </label>
+          <label class="sd-check"><input type="checkbox" id="nt-lyrics" checked /> 带歌词</label>
+        </form>
+        <p class="sd-status" id="nt-status"></p>
+        <div class="nt-results" id="nt-results">
+          <p class="ef-empty">输入关键词开始搜索；能试听的曲目才可下载（版权/付费曲目会明确提示）。</p>
+        </div>
+        <div class="nt-preview" id="nt-preview" hidden>
+          <span class="ef-eyebrow" id="nt-now">—</span>
+          <audio id="nt-audio" controls preload="none"></audio>
+          <button class="ef-btn small" type="button" id="nt-stop">停止</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="st-dialog" id="image-stack" aria-labelledby="st-title">
+    <div class="st-shell">
+      <header class="np-head">
+        <div>
+          <p class="ef-eyebrow slash">Image Stack / Canvas</p>
+          <h2 id="st-title">图片堆栈</h2>
+        </div>
+        <span class="sd-badge" id="st-badge">就绪</span>
+        <button class="icon-close" type="button" id="st-close" aria-label="关闭图片堆栈">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <div class="st-body">
+        <div class="st-options">
+          <label class="sd-field">来源
+            <select id="st-source">
+              <option value="folder">当前文件夹</option>
+              <option value="all">全部图片</option>
+            </select>
+          </label>
+          <label class="sd-field">合成模式
+            <select id="st-mode">
+              <option value="mean">平均值 · 降噪</option>
+              <option value="median">中值 · 去掉移动物体</option>
+              <option value="max">最大值 · 光绘 / 星轨</option>
+              <option value="min">最小值 · 压暗部</option>
+              <option value="focus">景深合成 · 逐像素选最锐</option>
+            </select>
+          </label>
+          <label class="sd-field">最大边
+            <select id="st-size">
+              <option value="1024">1024 px</option>
+              <option value="1600" selected>1600 px</option>
+              <option value="2048">2048 px</option>
+              <option value="0">原尺寸</option>
+            </select>
+          </label>
+          <label class="sd-field">输出格式
+            <select id="st-format">
+              <option value="png">PNG</option>
+              <option value="jpeg">JPEG（质量 92）</option>
+            </select>
+          </label>
+          <label class="sd-field">保存到
+            <input id="st-folder" value="堆栈" data-no-i18n />
+          </label>
+          <label class="sd-field">文件名（留空自动）
+            <input id="st-name" placeholder="stack-…" data-no-i18n />
+          </label>
+          <label class="sd-check st-align"><input type="checkbox" id="st-align" /> 自动对齐（±8 px 平移）</label>
+        </div>
+        <div class="st-layout">
+          <section class="st-sources">
+            <div class="st-src-head">
+              <span>选择图片 <b id="st-count">0</b></span>
+              <button type="button" class="ef-btn small" id="st-all">全选</button>
+              <button type="button" class="ef-btn small" id="st-none">清空</button>
+            </div>
+            <div class="st-grid" id="st-grid"><p class="ef-empty">读取图片列表…</p></div>
+          </section>
+          <section class="st-result">
+            <div class="st-stage">
+              <canvas id="st-canvas" hidden></canvas>
+              <p class="ef-empty" id="st-empty">至少勾选 2 张图片，然后点「开始合成」。同一场景的多张连拍效果最好。</p>
+            </div>
+            <div class="st-actions">
+              <button type="button" class="ef-btn" id="st-run">开始合成</button>
+              <button type="button" class="ef-btn small" id="st-save" hidden>保存到媒体库</button>
+              <span class="sd-status" id="st-status"></span>
+            </div>
+            <div class="sd-progress" id="st-progress" hidden>
+              <div class="sd-progress-bar"><i id="st-progress-fill"></i></div>
+              <span id="st-progress-text">0%</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <audio id="audio" preload="metadata"></audio>
+  <div id="toast-root" aria-live="polite"></div>
+  <script src="/i18n.js"></script>
+  <script src="/midi.js"></script>
+  <script src="/assets/lame.min.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

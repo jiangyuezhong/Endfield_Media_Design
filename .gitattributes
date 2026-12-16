@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.apk binary
+*.exe binary
+*.woff2 binary
+*.ttf binary
+*.glb binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+*.jpg binary
+*.png binary
+*.pdf binary

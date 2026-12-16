@@ -1,0 +1,17 @@
+{
+  "library": "library",
+  "port": 8787,
+  "name": "EFMD ARCHIVE",
+  "publicUrl": "https://efmd.example.com",
+  "tls": {
+    "cert": "certs/fullchain.pem",
+    "key": "certs/privkey.pem"
+  },
+  "sdWebui": {
+    "baseUrl": "http://127.0.0.1:7860",
+    "username": "",
+    "password": "",
+    "folder": "AI 生成",
+    "timeoutMs": 300000
+  }
+}

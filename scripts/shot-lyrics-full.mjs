@@ -1,0 +1,24 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const lib = await (await fetch('http://127.0.0.1:8787/api/library')).json();
+const ac = lib.collections.find((c) => c.name.includes('观测站'));
+const detail = await (await fetch('http://127.0.0.1:8787/api/collections/' + encodeURIComponent(ac.id))).json();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto('http://127.0.0.1:8787/folder/' + encodeURIComponent(ac.id), { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+await page.click('[data-track-index="0"]');
+await page.waitForTimeout(800);
+await page.click('#player-title');
+await page.waitForTimeout(1000);
+await page.evaluate(() => { document.getElementById('audio').currentTime = 25; });
+await page.waitForTimeout(1200);
+await page.screenshot({ path: 'docs/screens/202-lyrics-full.png' });
+const m = await page.evaluate(() => {
+  const box = document.getElementById('np-lyrics').getBoundingClientRect();
+  const viz = document.getElementById('np-viz').getBoundingClientRect();
+  const head = document.querySelector('.np-lyrics-head').getBoundingClientRect();
+  const active = document.querySelector('[aria-current="true"]').getBoundingClientRect();
+  return { box: { x: box.x, w: box.width }, viz: { x: viz.x, w: viz.width, bottom: viz.bottom }, head: { y: head.y }, active: { x: active.x, w: active.width } };
+});
+console.log(JSON.stringify(m));
+await browser.close();

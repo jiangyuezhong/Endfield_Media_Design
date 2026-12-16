@@ -1,0 +1,35 @@
+node_modules/
+v3/node_modules/
+v3/dist/
+build/
+dist/
+.cache/
+shared/
+security.json
+config.json
+data/
+tools/
+ref/
+*.zip
+
+# Android build outputs
+android/build/
+android-server/build/
+android-server/assets/
+android-server/jni/arm64-v8a/*.so
+android-server/project/public/
+android-server/project/v3/
+android-server/project/dist/
+android-server/project/server.cjs
+
+# Large release artifacts: attach these to GitHub Releases instead.
+release/EFMD-Server.apk
+release/EFMD-Setup.exe
+release/*.idsig
+android-gecko/.repo/
+android-gecko/.gradle/
+android-gecko/build/
+android-gecko/app/build/
+android-gecko/local.properties
+android-server/project/extensions/
+android-server/project/config.json

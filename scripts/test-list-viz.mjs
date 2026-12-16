@@ -1,0 +1,26 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+const lib = await (await fetch('http://127.0.0.1:8787/api/library')).json();
+const ac = lib.collections.find((c) => c.counts.tracks > 0);
+await page.goto('http://127.0.0.1:8787/folder/' + encodeURIComponent(ac.id), { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+await page.click('[data-track-index]');
+await page.waitForTimeout(1500);
+const ink = await page.evaluate(() => {
+  const c = document.getElementById('p-viz');
+  if (!c || c.hidden) return 'hidden';
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 30) n++;
+  return n;
+});
+console.log('viz ink:', ink, '| toggle pressed:', await page.getAttribute('#p-viz-toggle', 'aria-pressed'));
+await page.screenshot({ path: 'docs/screens/182-list-visualizer.png' });
+await page.click('#p-viz-toggle');
+await page.waitForTimeout(400);
+console.log('after toggle hidden:', await page.evaluate(() => document.getElementById('p-viz').hidden), '| stored:', await page.evaluate(() => localStorage.getItem('efmdViz')));
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+await browser.close();

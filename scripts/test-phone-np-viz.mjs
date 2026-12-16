@@ -1,0 +1,30 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 420, height: 860 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto('http://127.0.0.1:8790/', { waitUntil: 'networkidle' });
+await page.waitForTimeout(1000);
+const href = await page.evaluate(async () => {
+  const lib = await (await fetch('/api/library')).json();
+  const c = lib.collections.find((c) => c.counts.tracks > 0);
+  return c ? '/folder/' + encodeURIComponent(c.id) : null;
+});
+await page.goto('http://127.0.0.1:8790' + href, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1000);
+await page.click('[data-track-index]');
+await page.waitForTimeout(800);
+await page.click('#player-title');
+await page.waitForTimeout(1600);
+const ink = await page.evaluate(() => {
+  const c = document.getElementById('np-viz');
+  if (!c || c.hidden) return 'hidden';
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 30) n++;
+  return { ink: n, w: c.width, h: c.height };
+});
+console.log('phone np viz:', JSON.stringify(ink));
+await page.screenshot({ path: 'docs/screens/187-phone-nowplaying-viz.png' });
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+await browser.close();

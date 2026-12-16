@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f3f1ea" />
+<title>EFMD · 连接本地库</title>
+<style>
+  @font-face {
+    font-family: 'Saira Variable';
+    src: url('Saira.ttf') format('truetype');
+    font-weight: 100 900;
+    font-stretch: 50% 125%;
+    font-display: swap;
+  }
+  :root {
+    --paper: #f3f1ea;
+    --panel: #fffefa;
+    --ink: #161616;
+    --ink2: #5c5c5c;
+    --rule: #dcd8cc;
+    --chip: #e7e3d8;
+    --signal: #ffb31f;
+    --on-signal: #161616;
+    --tri-1: #ff00f0;
+    --tri-2: #ffb31f;
+    --tri-3: #00ffa2;
+    --saira: 'Saira Variable', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
+    --text: 'Noto Sans CJK SC', 'Microsoft YaHei UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; -webkit-tap-highlight-color: transparent; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--text);
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .tri { display: grid; grid-template-columns: repeat(3, 1fr); height: 3px; flex: none; }
+  .tri i:nth-child(1) { background: var(--tri-1); }
+  .tri i:nth-child(2) { background: var(--tri-2); }
+  .tri i:nth-child(3) { background: var(--tri-3); }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .seal {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    background: linear-gradient(-45deg, transparent 7px, var(--signal) 7.5px);
+    color: var(--on-signal);
+    font: 800 1.25rem/1 var(--saira);
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    font: 800 1.05rem/1 var(--saira);
+    letter-spacing: 0.1em;
+  }
+  .brand small {
+    font: 500 0.52rem/1.2 var(--saira);
+    letter-spacing: 0.13em;
+    color: var(--ink2);
+  }
+  .version {
+    margin-left: auto;
+    font: 600 0.62rem/1 var(--saira);
+    letter-spacing: 0.1em;
+    color: var(--ink2);
+  }
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 1.6rem 1rem 1.2rem;
+  }
+  .eyebrow {
+    margin: 0;
+    font: 600 0.64rem/1.4 var(--saira);
+    font-stretch: 125%;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink2);
+  }
+  .eyebrow::before { content: '// '; letter-spacing: 0; }
+  h1 {
+    display: flex;
+    flex-direction: column;
+    margin: 0.8rem 0 0;
+    font: 800 clamp(3.4rem, 17vw, 5.4rem)/0.84 var(--saira);
+    font-stretch: 125%;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+  h1 .hollow {
+    margin-top: 0.1em;
+    font-size: 0.48em;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--ink);
+  }
+  .cn {
+    margin: 1rem 0 0;
+    font: 800 1.35rem/1.25 var(--text);
+  }
+  .lede {
+    margin: 0.7rem 0 0;
+    font-size: 0.88rem;
+    line-height: 1.85;
+    color: var(--ink2);
+  }
+  .status {
+    margin-top: 1.4rem;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--rule);
+    padding: 0.75rem 0;
+  }
+  .status-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .status-head b {
+    font: 700 0.82rem/1.4 var(--text);
+  }
+  .status-head span {
+    font: 600 0.62rem/1 var(--saira);
+    letter-spacing: 0.08em;
+    color: var(--ink2);
+  }
+  .rescan {
+    margin-left: auto;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink2);
+    font: 600 0.62rem/1.4 var(--saira);
+    letter-spacing: 0.06em;
+  }
+  .rescan:active { border-color: var(--ink); color: var(--ink); }
+  .rescan:disabled { opacity: 0.45; }
+  .rescan { min-height: 44px; }
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 2px;
+    margin-top: 0.7rem;
+    height: 8px;
+  }
+  .bar i { background: var(--chip); }
+  .bar i.on { background: var(--signal); }
+  .notice {
+    margin-top: 0.8rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--ink);
+    background: var(--panel);
+    font-size: 0.75rem;
+    line-height: 1.7;
+  }
+  .notice::before {
+    content: '注意';
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0 0.35rem;
+    background: var(--signal);
+    color: var(--on-signal);
+    font-weight: 700;
+    font-size: 0.66rem;
+  }
+  .notice[hidden] { display: none; }
+  .results { margin-top: 1.2rem; }
+  .result-group + .result-group { margin-top: 1.4rem; }
+  .group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .group-head h2 {
+    margin: 0;
+    font: 800 0.82rem/1.3 var(--text);
+  }
+  .group-head span {
+    font: 600 0.6rem/1 var(--saira);
+    letter-spacing: 0.08em;
+    color: var(--ink2);
+  }
+  .server, .recent {
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    min-height: 3.6rem;
+    padding: 0.55rem 0.6rem;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    font-family: var(--saira);
+  }
+  .server:active, .recent:active { background: var(--panel); }
+  .server .no {
+    font: 600 0.66rem/1 var(--saira);
+    color: var(--ink2);
+  }
+  .server .name, .recent .name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 800 0.95rem/1.3 var(--text);
+  }
+  .server .addr, .recent .addr {
+    display: block;
+    margin-top: 0.12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 500 0.62rem/1.4 var(--saira);
+    letter-spacing: 0.04em;
+    color: var(--ink2);
+  }
+  .server .go {
+    padding: 0.3rem 0.8rem;
+    background: linear-gradient(-45deg, transparent 7px, var(--signal) 7.5px);
+    color: var(--on-signal);
+    font: 700 0.68rem/1.4 var(--saira);
+  }
+  .empty {
+    margin-top: 0.9rem;
+    padding: 1.2rem 0.9rem;
+    border: 1px solid var(--rule);
+    background: repeating-linear-gradient(-45deg, transparent 0 6px, rgb(127 127 127 / 0.09) 6px 7px), var(--panel);
+  }
+  .empty p { margin: 0; font-size: 0.8rem; line-height: 1.8; color: var(--ink2); }
+  .manual { margin-top: 1.5rem; }
+  .manual label {
+    display: block;
+    font: 600 0.68rem/1.5 var(--saira);
+    letter-spacing: 0.06em;
+    color: var(--ink2);
+  }
+  .manual-row {
+    display: flex;
+    margin-top: 0.35rem;
+    border: 1px solid var(--ink);
+    background: var(--panel);
+  }
+  .manual-row input {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.9rem;
+    padding: 0 0.7rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: 500 0.9rem/1 var(--saira);
+  }
+  .manual-row input:focus { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .manual-row button {
+    flex: none;
+    min-height: 2.9rem;
+    padding: 0 1rem;
+    border: 0;
+    background: var(--ink);
+    color: var(--panel);
+    font: 700 0.76rem/1 var(--saira);
+  }
+  .manual-row button:active { background: var(--signal); color: var(--on-signal); }
+  .manual p {
+    margin: 0.4rem 0 0;
+    font-size: 0.66rem;
+    line-height: 1.6;
+    color: var(--ink2);
+  }
+  .foot {
+    padding: 1rem calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--rule);
+    font: 500 0.58rem/1.6 var(--saira);
+    letter-spacing: 0.08em;
+    color: var(--ink2);
+  }
+  .foot b { color: var(--ink); font-weight: 600; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (min-width: 560px) {
+    main { padding-top: 2.2rem; }
+    h1 { font-size: 5.4rem; }
+    .lede { max-width: 28rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header>
+    <span class="seal" aria-hidden="true">E</span>
+    <span class="brand">EFMD<small>ANDROID LINK / 内网连接</small></span>
+    <span class="version" id="version">v1.1.0</span>
+  </header>
+  <main>
+    <p class="eyebrow">Local Discovery / 发现</p>
+    <h1><span>Link</span><span class="hollow" aria-hidden="true">Local</span></h1>
+    <p class="cn">连接本地媒资库</p>
+    <p class="lede">手机和电脑在同一个 Wi-Fi 时，会主动寻找正在运行的 EFMD 服务。找不到时，也可以输入服务器地址 / URL。</p>
+
+    <section class="status" aria-live="polite">
+      <div class="status-head">
+        <b id="status-text">准备搜索</b>
+        <span id="status-count">0 个服务器</span>
+        <button class="rescan" type="button" data-rescan>重新搜索</button>
+      </div>
+      <div class="bar" id="bar" aria-hidden="true"></div>
+      <p class="notice" id="notice" hidden></p>
+    </section>
+
+    <section class="results" id="results">
+      <div class="empty" id="empty">
+        <p>正在等待局域网里的服务器回应。电脑上的 EFMD 服务启动后，会在这里出现。</p>
+      </div>
+    </section>
+
+    <section class="manual">
+      <label for="manual">电脑的局域网地址</label>
+      <div class="manual-row">
+        <input id="manual" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-domain.example 或 192.168.1.5:8787" />
+        <button type="button" id="manual-go">连接</button>
+      </div>
+      <p>HTTP 默认端口 8787；HTTPS 默认 443。内网穿透可以直接填 https://你的域名。使用 HTTP 明文或证书异常时会显示安全警告。</p>
+    </section>
+  </main>
+  <footer class="foot">
+    <b>UDP 45888</b> / EFMD_DISCOVER_V1<br />
+    仅在同一内网使用。找不到服务器时，先确认 Wi-Fi 和电脑上的服务。  </footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const bar = $('bar');
+  const bridge = window.EFMD;
+  let scanning = false;
+  let servers = [];
+  let tick = null;
+  let tickOffset = 0;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Material You / Monet. The APK hands us the framework tonal palette; the
+  // page keeps its paper design when the device or OEM has no dynamic colors.
+  function applyMonet() {
+    if (!bridge || typeof bridge.getMonetPalette !== 'function') return false;
+    let data = null;
+    try { data = JSON.parse(bridge.getMonetPalette()); } catch (error) { return false; }
+    if (!data || !data.supported || !data.palette) return false;
+    const root = document.documentElement;
+    Object.entries(data.palette).forEach(([name, value]) => {
+      if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
+        root.style.setProperty('--' + name, value.toLowerCase());
+      }
+    });
+    root.dataset.theme = data.dark ? 'dark' : 'light';
+    root.classList.add('monet');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && data.palette.paper) meta.setAttribute('content', data.palette.paper);
+    try { bridge.setSystemBars(data.palette.paper, !data.dark); } catch (error) {}
+    return true;
+  }
+  window.EFMD_applyMonet = applyMonet;
+
+  for (let i = 0; i < 24; i++) bar.appendChild(document.createElement('i'));
+
+  function setBusy(on) {
+    scanning = on;
+    const rescan = document.querySelector('.rescan');
+    if (rescan) rescan.disabled = on;
+    if (tick) { clearInterval(tick); tick = null; }
+    if (!on || reduceMotion) {
+      [...bar.children].forEach((cell) => cell.classList.remove('on'));
+      return;
+    }
+    tick = setInterval(() => {
+      tickOffset = (tickOffset + 1) % 24;
+      [...bar.children].forEach((cell, i) => {
+        cell.classList.toggle('on', i >= tickOffset && i < tickOffset + 7);
+      });
+    }, 90);
+  }
+
+  function setStatus(text, countText) {
+    $('status-text').textContent = text;
+    if (countText != null) $('status-count').textContent = countText;
+  }
+
+  function showNotice(text) {
+    const el = $('notice');
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false;
+    el.textContent = text;
+  }
+
+  function addButton(parent, kind, server, index) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = kind;
+    b.dataset.url = server.url;
+    const no = document.createElement('span');
+    no.className = 'no';
+    no.textContent = kind === 'server' ? String(index + 1).padStart(2, '0') : '↺';
+    const main = document.createElement('span');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = server.name || 'EFMD ARCHIVE';
+    const addr = document.createElement('span');
+    addr.className = 'addr';
+    addr.textContent = server.url;
+    main.appendChild(name);
+    main.appendChild(addr);
+    const go = document.createElement('span');
+    go.className = 'go';
+    go.textContent = kind === 'server' ? '连接' : '打开';
+    b.appendChild(no);
+    b.appendChild(main);
+    b.appendChild(go);
+    b.addEventListener('click', () => connect(server.url, server.name));
+    parent.appendChild(b);
+  }
+
+  function render() {
+    const results = $('results');
+    results.textContent = '';
+    if (servers.length) {
+      const group = document.createElement('div');
+      group.className = 'result-group';
+      const head = document.createElement('div');
+      head.className = 'group-head';
+      const h = document.createElement('h2');
+      h.textContent = '找到的服务器';
+      const n = document.createElement('span');
+      n.textContent = servers.length + ' 个';
+      head.appendChild(h);
+      head.appendChild(n);
+      group.appendChild(head);
+      servers.forEach((s, i) => addButton(group, 'server', s, i));
+      results.appendChild(group);
+    } else if (!scanning) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      const p = document.createElement('p');
+      p.textContent = '没有找到服务器。确认电脑上的 EFMD 服务已经启动，手机连接的是同一个 Wi-Fi，然后重新搜索。';
+      empty.appendChild(p);
+      results.appendChild(empty);
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      const p = document.createElement('p');
+      p.textContent = '正在等待局域网里的服务器回应。电脑上的 EFMD 服务启动后，会在这里出现。';
+      empty.appendChild(p);
+      results.appendChild(empty);
+    }
+
+    let recent = [];
+    try {
+      recent = bridge && typeof bridge.getRecent === 'function'
+        ? JSON.parse(bridge.getRecent() || '[]')
+        : [];
+    } catch (error) {}
+    if (Array.isArray(recent) && servers.length) {
+      const foundUrls = new Set(servers.map((s) => s.url));
+      recent = recent.filter((s) => s && !foundUrls.has(s.url));
+    }
+    if (Array.isArray(recent) && recent.length) {
+      const group = document.createElement('div');
+      group.className = 'result-group';
+      const head = document.createElement('div');
+      head.className = 'group-head';
+      const h = document.createElement('h2');
+      h.textContent = '最近连接';
+      const n = document.createElement('span');
+      n.textContent = recent.length + ' 个';
+      head.appendChild(h);
+      head.appendChild(n);
+      group.appendChild(head);
+      recent.forEach((s) => addButton(group, 'recent', s, 0));
+      results.appendChild(group);
+    }
+  }
+
+  function scan() {
+    if (!bridge) {
+      setStatus('需要在安卓客户端中打开', '—');
+      showNotice('这是安卓客户端的连接页。请在安装好的 EFMD Archive 应用中打开。');
+      render();
+      return;
+    }
+    setBusy(true);
+    showNotice('');
+    setStatus('正在搜索同一 Wi-Fi 下的服务器', '搜索中');
+    render();
+    bridge.scan();
+  }
+
+  function connect(url, name) {
+    if (!bridge) return;
+    setStatus('正在打开 ' + url, '连接中');
+    bridge.connect(url, name || '');
+  }
+
+  window.EFMD_onScan = (state, message) => {
+    if (state === 'searching') {
+      setBusy(true);
+      setStatus(message || '正在搜索服务器', '搜索中');
+      render();
+    } else if (state === 'done') {
+      setBusy(false);
+      setStatus(message || '搜索完成', servers.length + ' 个服务器');
+      render();
+      if (!servers.length && message) showNotice(message);
+    } else if (state === 'error') {
+      setBusy(false);
+      setStatus('搜索没有完成', '0 个服务器');
+      showNotice(message || '无法访问局域网。检查 Wi-Fi 连接后重试。');
+      render();
+    }
+  };
+
+  window.EFMD_onServers = (json) => {
+    try {
+      const data = JSON.parse(json);
+      servers = Array.isArray(data) ? data : [];
+    } catch (error) { servers = []; }
+    setBusy(false);
+    setStatus(servers.length ? '找到服务器' : '没有找到服务器', servers.length + ' 个服务器');
+    render();
+   };
+
+  window.EFMD_showError = (message) => {
+    setBusy(false);
+    showNotice(message || '电脑上的服务没有响应。确认服务仍在运行。');
+    render();
+  };
+
+  $('manual-go').addEventListener('click', () => {
+    let value = $('manual').value.trim();
+    if (!value) { showNotice('先输入电脑的局域网地址。'); return; }
+    if (!/^https?:\/\//i.test(value)) value = 'http://' + value;
+    let url;
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('bad protocol');
+      if (!parsed.hostname) throw new Error('bad host');
+      if (!parsed.port && parsed.protocol === 'http:') parsed.port = '8787';
+      url = (parsed.pathname === '/' && !parsed.search && !parsed.hash) ? parsed.origin : parsed.href;
+    } catch (error) {
+      showNotice('地址格式不对。写成 192.168.1.5:8787 这样的形式。');
+      return;
+    }
+    connect(url);
+  });
+
+  $('manual').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('manual-go').click();
+  });
+
+  document.addEventListener('click', (e) => {
+    const again = e.target.closest('[data-rescan]');
+    if (again) scan();
+  });
+
+  if (bridge) {
+    try { $('version').textContent = 'v' + bridge.getVersion(); } catch (error) {}
+  }
+  applyMonet();
+  render();
+  scan();
+})();
+</script>
+</body>
+</html>

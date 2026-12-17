@@ -70,7 +70,7 @@ npm run build
 
 Node 服务已经把 `RhineLab/dist` 挂在 `/rhinelab/`。原项目代码和素材来自 zip；MIT 许可见 [`RhineLab/LICENSE`](RhineLab/LICENSE)，字体许可见 `RhineLab/public/fonts/`。
 
-更多截图见仓库历史或 docs 文档（仓库只保留 README 引用的截图以控制体积）。
+更多截图在 [`docs/screens/`](docs/screens/)。
 
 ## 快速开始
 

@@ -1691,7 +1691,7 @@ function stSelectDefaults() {
   const foldered = (state.currentPhotos || []).filter((item) => item.kind === 'image');
   if (foldered.length >= 2) {
     stEl.source.value = 'folder';
-    st.selected = new Set(foldered.slice(0, 12).map((item) => item.id));
+    st.selected = new Set(foldered.map((item) => item.id));
   } else {
     stEl.source.value = 'all';
     st.selected = new Set();
@@ -1809,10 +1809,6 @@ async function stRun() {
     stStatus('至少勾选 2 张图片', false);
     return;
   }
-  if (ids.length > 12) {
-    stStatus('最多同时合成 12 张，请减少选择', false);
-    return;
-  }
   const items = st.sources.filter((item) => st.selected.has(item.id));
   if (items.length < 2) return;
   const mode = stEl.mode.value;
@@ -1842,8 +1838,11 @@ async function stRun() {
     const total = W * H;
     const medianFrames = [];
     const needFrames = mode === 'median';
-    if (needFrames && items.length > 6 && total > 1280 * 1280) {
-      throw new Error('中值合成图片较多时请把最大边降到 1280 或更小');
+    // 中值必须同时保留每一帧；按内存给提示（不再限制张数），平均值/最大/最小/景深是流式的，张数不限。
+    const medianBytes = items.length * total * 4;
+    if (needFrames && medianBytes > 220 * 1024 * 1024) {
+      const suggest = Math.max(512, Math.floor(Math.sqrt((220 * 1024 * 1024) / (items.length * 4) * (W / H))));
+      throw new Error(`中值模式需要同时保留 ${items.length} 张帧（约 ${Math.round(medianBytes / 1048576)}MB），请把最大边降到 ${suggest} 左右，或改用平均值 / 最大值（流式、不限张数）`);
     }
 
     const frame = document.createElement('canvas');
@@ -2077,7 +2076,7 @@ function wireImageStack() {
   stEl.source?.addEventListener('change', () => {
     st.selected = new Set();
     if (stEl.source.value === 'folder') {
-      (state.currentPhotos || []).filter((item) => item.kind === 'image').slice(0, 12).forEach((item) => st.selected.add(item.id));
+      (state.currentPhotos || []).filter((item) => item.kind === 'image').forEach((item) => st.selected.add(item.id));
     }
     stRenderSources();
   });
@@ -2085,11 +2084,6 @@ function wireImageStack() {
     const input = event.target.closest('[data-st-id]');
     if (!input) return;
     if (input.checked) {
-      if (st.selected.size >= 12) {
-        input.checked = false;
-        stStatus('最多同时合成 12 张', false);
-        return;
-      }
       st.selected.add(input.dataset.stId);
     } else {
       st.selected.delete(input.dataset.stId);
@@ -2098,9 +2092,8 @@ function wireImageStack() {
     stEl.count.textContent = String(st.selected.size);
   });
   document.getElementById('st-all')?.addEventListener('click', () => {
-    st.selected = new Set(st.sources.slice(0, 12).map((item) => item.id));
+    st.selected = new Set(st.sources.map((item) => item.id));
     stRenderSources();
-    if (st.sources.length > 12) stStatus(`共 ${st.sources.length} 张，最多同时合成 12 张，已选前 12 张`, false);
   });
   stEl.size?.addEventListener('change', () => {
     try { localStorage.setItem('efmdStackSize', stEl.size.value); } catch {}

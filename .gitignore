@@ -33,3 +33,5 @@ android-gecko/app/build/
 android-gecko/local.properties
 android-server/project/extensions/
 android-server/project/config.json
+
+themes/

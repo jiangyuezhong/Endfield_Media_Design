@@ -227,7 +227,7 @@ function updateFrame() {
 }
 
 function setNav(path) {
-  const section = path === '/' ? 'home' : path.startsWith('/folder/') ? 'home' : path.startsWith('/search') ? 'search' : path.startsWith('/files') || path.startsWith('/mid') || path.startsWith('/convert') ? 'files' : path.startsWith('/connect') ? 'connect' : '';
+  const section = path === '/' ? 'home' : path.startsWith('/folder/') ? 'home' : path.startsWith('/search') ? 'search' : path.startsWith('/files') || path.startsWith('/mid') || path.startsWith('/convert') ? 'files' : path.startsWith('/connect') ? 'connect' : path.startsWith('/themes') ? 'themes' : '';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -367,6 +367,7 @@ async function route({ fromHistory = false, keepScroll = false } = {}) {
   const token = ++state.routeToken;
   const path = location.pathname.replace(/\/+$/, '') || '/';
   setNav(path);
+  try { window.EFMDTheme?.emit?.('route', { path, fromHistory }); } catch {}
   if (!keepScroll && !fromHistory) window.scrollTo({ top: 0, behavior: 'auto' });
   try {
     await ensureLibrary();
@@ -399,6 +400,11 @@ async function route({ fromHistory = false, keepScroll = false } = {}) {
     if (path === '/connect') {
       setTitle('连接');
       await renderConnectPage();
+      return;
+    }
+    if (path === '/themes') {
+      setTitle('主题');
+      await renderThemesPage();
       return;
     }
     if (path.startsWith('/folder/')) {
@@ -2858,6 +2864,238 @@ async function renderConvertPage() {
   });
 }
 
+/* ------------------------------------------------------------------ *
+ * Themes gallery / import
+ * ------------------------------------------------------------------ */
+function themeSwatches(colors) {
+  const list = [colors?.accent, colors?.skyAccent, colors?.paper, colors?.ink].filter(Boolean);
+  if (!list.length) return '';
+  return `<span class="theme-swatches">${list.map((color) => `<i style="background:${esc(color)}"></i>`).join('')}</span>`;
+}
+
+function themeCard(item, { sample = false } = {}) {
+  const preview = item.previewUrl
+    ? `<img class="theme-shot" src="${esc(item.previewUrl)}" alt="${esc(item.name)} 预览" loading="lazy" />`
+    : `<div class="theme-shot theme-shot-blank" style="--c1:${esc(item.colors?.paper || '#f3f1ea')};--c2:${esc(item.colors?.accent || '#ffb31f')}"><span>${esc((item.name || 'T').slice(0, 1))}</span></div>`;
+  const tags = (item.tags || []).map((tag) => `<span class="theme-tag">${esc(tag)}</span>`).join('');
+  const actions = sample
+    ? `<button class="ef-btn" type="button" data-theme-sample="${esc(item.file)}">${item.installed ? '重新导入并启用' : '导入并启用'}</button>`
+    : `<button class="ef-btn${item.active ? ' ghost' : ''}" type="button" data-theme-activate="${esc(item.id)}" ${item.active ? 'disabled' : ''}>${item.active ? '使用中' : '启用'}</button>
+       <a class="ef-btn ghost" href="/api/themes/${encodeURIComponent(item.id)}/export" download="${esc(item.id)}.efmdtheme">导出</a>
+       <button class="ef-btn ghost danger" type="button" data-theme-delete="${esc(item.id)}">删除</button>`;
+  return `<article class="theme-card${item.active ? ' is-active' : ''}${sample ? ' is-sample' : ''}" data-theme-id="${esc(item.id || '')}">
+    <div class="theme-thumb">${preview}${item.active ? '<em class="theme-current-flag">ACTIVE</em>' : ''}</div>
+    <div class="theme-info">
+      <header><h3>${esc(item.name)}</h3>${item.version ? `<span class="theme-ver">v${esc(item.version)}</span>` : ''}</header>
+      <p class="theme-by">${esc(item.author || '匿名作者')}${item.description ? ' · ' + esc(item.description) : ''}</p>
+      <div class="theme-meta">${themeSwatches(item.colors)}${tags}</div>
+      <div class="theme-actions">${actions}</div>
+    </div>
+  </article>`;
+}
+
+async function renderThemesPage() {
+  const data = await api('/api/themes');
+  const active = data.themes.find((theme) => theme.active);
+  const canWrite = state.auth && state.auth.enabled ? Boolean(state.auth.canWrite) : true;
+  const sampleCards = (data.samples || []).map((sample) => themeCard({ ...sample, colors: {}, tags: [] }, { sample: true })).join('');
+  const installed = (data.themes || []).map((theme) => themeCard(theme)).join('');
+  app.innerHTML = `
+  <section class="themes-page">
+    <header class="themes-hero">
+      <div>
+        <p class="ef-eyebrow slash">Themes / 主题工坊</p>
+        <h1>主题 <em>THEMES</em></h1>
+        <p class="themes-lede">导入 <code>.efmdtheme</code> 主题包，整套替换配色、字体、背景、导航位置、歌词样式、播放器与视频外观；主题还能携带自定义 CSS / JS，并通过 <code>EFMDTheme</code> 把主题色提供给插件。</p>
+      </div>
+      <div class="themes-summary">
+        <div><strong>${data.themes.length}</strong><span>已安装</span></div>
+        <div><strong>${data.samples?.length || 0}</strong><span>示例</span></div>
+        <div><strong>${active ? esc(active.name) : '默认'}</strong><span>当前主题</span></div>
+      </div>
+    </header>
+
+    <section class="themes-block">
+      <div class="themes-block-head">
+        <div><p class="ef-eyebrow slash">Now active</p><h2>当前主题</h2></div>
+        ${active ? '<button class="ef-btn ghost" type="button" id="theme-restore-default">恢复默认主题</button>' : ''}
+      </div>
+      ${active ? themeCard(active) : '<div class="theme-default-card"><div><strong>默认 · Endfield</strong><p>琥珀信号色 + 纸墨风的原始界面，不受主题包影响。选择一个已安装或示例主题即可切换。</p></div><span class="theme-default-mark">DEFAULT</span></div>'}
+    </section>
+
+    <section class="themes-block">
+      <div class="themes-block-head">
+        <div><p class="ef-eyebrow slash">Plugin-read colors</p><h2>插件颜色接口</h2></div>
+      </div>
+      <div class="theme-api-card">
+        <p>主题 token 全部写入 CSS 变量（<code>--ef-signal</code>、<code>--ef-paper</code>、<code>--ef-ink</code>…），插件界面会自动跟随。主题 JS 与插件脚本可调用：</p>
+        <pre><code>EFMDTheme.colors()   // { accent, onAccent, bg, panel, ink, ink2, rule, fontUi, mode, themeId, tri[], … }
+EFMDTheme.on('themechange', ({ mode, colors }) =&gt; { /* 日夜切换时刷新 */ })</code></pre>
+      </div>
+    </section>
+
+    <section class="themes-block">
+      <div class="themes-block-head">
+        <div><p class="ef-eyebrow slash">Samples / 示例主题</p><h2>示例主题</h2></div>
+        <span class="themes-hint">示例包放在 <code>public/themes-samples/</code>，可一键导入</span>
+      </div>
+      <div class="theme-grid">${sampleCards || '<p class="ef-empty">暂无示例主题。</p>'}</div>
+    </section>
+
+    <section class="themes-block">
+      <div class="themes-block-head">
+        <div><p class="ef-eyebrow slash">Installed</p><h2>已安装主题</h2></div>
+        <span class="themes-hint">激活 / 删除后页面会刷新一次以干净加载自定义脚本</span>
+      </div>
+      <div class="theme-grid">${installed || '<p class="ef-empty">还没有安装主题。导入一个 <code>.efmdtheme</code>，或先用上面的示例主题试试。</p>'}</div>
+    </section>
+
+    <section class="themes-block themes-import-block">
+      <div class="themes-block-head">
+        <div><p class="ef-eyebrow slash">Import</p><h2>导入主题</h2></div>
+        <span class="themes-hint">支持 .efmdtheme / .zip，最大 150MB</span>
+      </div>
+      <div class="theme-drop" id="theme-drop" tabindex="0">
+        <input type="file" id="theme-file" accept=".efmdtheme,.zip,application/zip" hidden />
+        <div class="theme-drop-icon" aria-hidden="true">＋</div>
+        <p><strong>点击选择或拖拽主题包到这里</strong></p>
+        <p class="themes-hint">主题包内需包含 <code>theme.json</code>；导入后自动安装并启用。${canWrite ? '' : '当前账号只读，无法导入。'}</p>
+      </div>
+      <div class="theme-import-status" id="theme-import-status" role="status"></div>
+      <details class="theme-spec">
+        <summary>主题包能改什么？</summary>
+        <ul>
+          <li><b>配色与字体</b>：<code>tokens</code> / <code>darkTokens</code> 覆盖全部 CSS 变量；<code>fonts</code> 引入包内 woff2/ttf/otf。</li>
+          <li><b>背景</b>：<code>background.image / video / color / overlay / blur / brightness / opacity</code>。</li>
+          <li><b>布局</b>：导航位置 <code>top / left / rail / bottom / floating</code>，播放器 <code>dock / glass / floating / minimal</code>，圆角卡片 <code>cut / rounded / flat</code>。</li>
+          <li><b>歌词</b>：<code>classic / cinema / karaoke / poster / minimal</code>，对齐、字号、行距、模糊与高光。</li>
+          <li><b>音视频</b>：频谱样式 / 封面形状 / 播放器高度；视频圆角、发光、氛围。</li>
+          <li><b>自定义代码</b>：<code>css</code>、<code>js</code> 文件或内联 <code>customCss</code>、<code>customJs</code>，JS 可用 <code>EFMDTheme</code> API。</li>
+        </ul>
+        <p class="themes-hint">完整格式与 API 见仓库 <code>docs/THEMES.md</code>。主题 JS 与插件一样在页面内拥有完整权限，只安装可信来源的主题包。</p>
+      </details>
+    </section>
+  </section>`;
+  wireThemesPage(active, canWrite);
+}
+
+function wireThemesPage(active, canWrite) {
+  const status = document.getElementById('theme-import-status');
+  const setStatus = (text, kind = '') => {
+    if (!status) return;
+    status.textContent = text;
+    status.dataset.kind = kind;
+  };
+  const activate = async (id) => {
+    try {
+      await api(`/api/themes/${encodeURIComponent(id)}/activate`, { method: 'POST' });
+      try { localStorage.removeItem('theme'); localStorage.removeItem('efmd-theme-toggle'); } catch {}
+      toast(id === 'default' ? '已恢复默认主题' : '主题已启用，正在刷新…');
+      setTimeout(() => location.reload(), 250);
+    } catch (error) {
+      toast(error.message || '启用主题失败');
+    }
+  };
+  app.querySelectorAll('[data-theme-activate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled || !canWrite) return;
+      activate(btn.dataset.themeActivate);
+    });
+  });
+  app.querySelectorAll('[data-theme-delete]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!canWrite) return;
+      const id = btn.dataset.themeDelete;
+      if (!confirm(`删除主题「${id}」？`)) return;
+      btn.disabled = true;
+      try {
+        await api(`/api/themes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        toast('主题已删除');
+        const current = window.__EFMD_THEME__;
+        if (current && current.id === id) setTimeout(() => location.reload(), 300);
+        else await renderThemesPage();
+      } catch (error) {
+        btn.disabled = false;
+        toast(error.message || '删除失败');
+      }
+    });
+  });
+  app.querySelectorAll('[data-theme-sample]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!canWrite) { setStatus('当前账号只读，无法导入主题。', 'err'); return; }
+      if (btn.disabled) return;
+      btn.disabled = true;
+      setStatus('正在导入示例主题…');
+      try {
+        const result = await api(`/api/themes/import?sample=${encodeURIComponent(btn.dataset.themeSample)}`, { method: 'POST' });
+        const id = result.theme?.id;
+        if (id) await activate(id);
+      } catch (error) {
+        btn.disabled = false;
+        setStatus(error.message || '示例导入失败', 'err');
+        toast(error.message || '示例导入失败');
+      }
+    });
+  });
+  document.getElementById('theme-restore-default')?.addEventListener('click', () => {
+    if (!canWrite) return;
+    activate('default');
+  });
+
+  const importFile = async (file) => {
+    if (!file) return;
+    if (!canWrite) { setStatus('当前账号只读，无法导入主题。', 'err'); return; }
+    if (file.size > 150 * 1024 * 1024) { setStatus('主题包超过 150MB 上限。', 'err'); return; }
+    setStatus(`正在导入 ${file.name}（${(file.size / 1048576).toFixed(1)} MB）…`);
+    try {
+      const result = await api(`/api/themes/import?filename=${encodeURIComponent(file.name)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/zip' },
+        body: file,
+      });
+      const id = result.theme?.id;
+      setStatus(`已安装：${result.theme?.name || id}，正在启用…`, 'ok');
+      if (id) await activate(id);
+    } catch (error) {
+      setStatus(error.message || '导入失败', 'err');
+      toast(error.message || '导入失败');
+    }
+  };
+  const input = document.getElementById('theme-file');
+  const drop = document.getElementById('theme-drop');
+  drop?.addEventListener('click', () => { if (canWrite) input?.click(); });
+  drop?.addEventListener('keydown', (event) => {
+    if ((event.key === 'Enter' || event.key === ' ') && canWrite) {
+      event.preventDefault();
+      input?.click();
+    }
+  });
+  input?.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void importFile(file);
+  });
+  if (drop) {
+    for (const type of ['dragenter', 'dragover']) {
+      drop.addEventListener(type, (event) => {
+        event.preventDefault();
+        drop.classList.add('is-dragging');
+      });
+    }
+    for (const type of ['dragleave', 'drop']) {
+      drop.addEventListener(type, (event) => {
+        event.preventDefault();
+        drop.classList.remove('is-dragging');
+      });
+    }
+    drop.addEventListener('drop', (event) => {
+      const file = event.dataTransfer?.files?.[0];
+      if (file) void importFile(file);
+    });
+  }
+  void active;
+}
+
 async function renderConnectPage() {
   const [info, lib] = await Promise.all([api('/api/info'), api('/api/library')]);
   state.info = info;
@@ -3163,6 +3401,7 @@ function stopPlayer() {
 function updateNowPlaying() {
   const p = state.playing;
   if (!p.item) return;
+  try { window.EFMDTheme?.emit?.('track', { item: { ...p.item } }); } catch {}
   const art = p.item.art || (p.item.hasArt ? `/api/art/${encodeURIComponent(p.item.id)}` : '');
   const artEl = document.getElementById('np-art');
   const cover = artEl.closest('.np-cover');
@@ -3573,6 +3812,10 @@ function setVizOn(on) {
   viz.on = on;
   try { localStorage.setItem('efmdViz', on ? '1' : '0'); } catch {}
   viz.apply();
+  try {
+    const themed = document.documentElement.dataset.efViz;
+    if (themed === 'wave' || themed === 'bars') viz.style = themed;
+  } catch {}
   syncVizUi();
 }
 function wireViz() {

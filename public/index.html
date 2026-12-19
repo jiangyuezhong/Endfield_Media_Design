@@ -23,6 +23,9 @@
   <script src="/assets/variant.js"></script>
   <link rel="stylesheet" href="/assets/endfield.css" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/theme.css" />
+  <!-- EFMD theme boot: applies the active theme's tokens/fonts before first paint -->
+  <script src="/api/theme/boot.js"></script>
 </head>
 <body class="ef ef-contours">
   <a class="skip-link" href="#app">跳到主要内容</a>
@@ -39,6 +42,7 @@
       <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
     <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
       <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
+      <a href="/themes" data-nav="themes" data-link><small>Themes</small>主题</a>
       <div class="nav-plugins" data-no-i18n>
         <button type="button" id="plugin-nav" aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
         <div class="plugin-menu" id="plugin-menu" hidden><p class="ef-empty">加载中…</p></div>
@@ -134,6 +138,7 @@
     <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
     <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
     <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
+    <a href="/themes" data-nav="themes" data-link><small>Themes</small>主题</a>
     <button type="button" class="plugin-tab" id="plugin-mobile" data-no-i18n aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
   </nav>
 
@@ -476,6 +481,7 @@
   <script src="/i18n.js"></script>
   <script src="/midi.js"></script>
   <script src="/assets/lame.min.js"></script>
+  <script type="module" src="/theme.js"></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

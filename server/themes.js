@@ -649,6 +649,7 @@ export class ThemeStore {
   /** Express middleware for GET /theme-assets/:id/<rel> */
   assetHandler() {
     return (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       let rel;
       try {
         rel = decodeURIComponent(req.path || '/').replace(/^\/+/, '');
@@ -670,7 +671,14 @@ export class ThemeStore {
         res.setHeader('Cache-Control', 'public, max-age=3600');
         res.setHeader('X-Content-Type-Options', 'nosniff');
         if (ext === '.svg') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
-        res.sendFile(abs, next);
+        // Do NOT pass `next` straight to sendFile: it fires after the response
+        // has finished, which re-enters the global header middleware and
+        // throws ERR_HTTP_HEADERS_SENT on every theme asset request.
+        res.sendFile(abs, (sendError) => {
+          if (!sendError) return;
+          if (!res.headersSent) next(sendError);
+          else res.end();
+        });
       });
     };
   }

@@ -44,6 +44,7 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - **所有示例主题不打包进 APK / Setup**：Server APK 与 Windows 安装包内的 `themes-samples/` 已清空排除；主题页始终可用「恢复默认主题」，坏主题可用 `/?theme=default` 恢复原装。
 - 主题背景不再被 Endfield 地形轮廓的 `mask` 裁掉（修复主题背景照片几乎不可见）。
 - 网页头部品牌图标改为与 Android 应用相同的 EFMD 字母应用图标（favicon / PWA 图标也统一）；主题圆角与光环装饰保留。
+- 稳定性：修复主题资源（`/theme-assets/...`）每次请求结束后继续调用 `next` 导致 `ERR_HTTP_HEADERS_SENT` 刷日志/崩溃的问题；端口占用时重试不再因 `server.address()` 为空而崩溃。
 
 ## Assets
 

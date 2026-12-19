@@ -920,6 +920,9 @@ function listen(port) {
     process.exit(1);
   }
   function onListening() {
+    // Express / Node may invoke this callback with the error object on
+    // EADDRINUSE (address() is null); let the error handler retry instead.
+    if (!server || !server.listening || !server.address()) return;
     actualPort = server.address().port;
     const all = addresses();
     const scheme = secure ? 'https' : 'http';

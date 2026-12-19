@@ -174,6 +174,7 @@
         <h2 id="viewer-title">—</h2>
       </div>
       <div class="viewer-fields" id="viewer-fields">—</div>
+      <button class="viewer-ai" id="viewer-edit" type="button" data-no-i18n>图片编辑</button>
       <button class="viewer-ai" id="viewer-ai" type="button" data-no-i18n>AI 重绘</button>
       <a class="viewer-download" id="viewer-download" href="#" download>下载原图 ↓</a>
       <button class="icon-close" type="button" id="viewer-close" aria-label="关闭查看器">
@@ -422,6 +423,140 @@
     </div>
   </dialog>
 
+  <dialog class="st-dialog ie-dialog" id="image-editor" aria-labelledby="ie-title">
+    <div class="st-shell ie-shell">
+      <header class="np-head">
+        <div>
+          <p class="ef-eyebrow slash">Image Editor / Canvas</p>
+          <h2 id="ie-title">图片编辑</h2>
+        </div>
+        <span class="sd-badge" id="ie-badge">就绪</span>
+        <button class="icon-close" type="button" id="ie-close" aria-label="关闭图片编辑">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </header>
+      <div class="ie-body">
+        <aside class="ie-source-pane">
+          <div class="ie-source-head">
+            <span class="ef-eyebrow slash">Images / 图片</span>
+            <input id="ie-search" type="search" placeholder="搜索图片…" aria-label="搜索图片" />
+          </div>
+          <div class="ie-grid" id="ie-grid"><p class="ef-empty">读取图片列表…</p></div>
+          <div class="ie-source-foot">
+            <button class="ef-btn small ghost" type="button" id="ie-more">加载更多</button>
+            <span id="ie-source-count" class="ef-field"></span>
+          </div>
+        </aside>
+        <section class="ie-stage-pane">
+          <div class="ie-stage-head">
+            <div class="ie-file-meta"><b id="ie-source-name">未选择图片</b><span id="ie-source-info"></span></div>
+            <div class="ie-tools" role="group" aria-label="旋转与翻转">
+              <button type="button" class="ie-tool" id="ie-rot-left" title="向左旋转 90°" aria-label="向左旋转">↺</button>
+              <button type="button" class="ie-tool" id="ie-rot-right" title="向右旋转 90°" aria-label="向右旋转">↻</button>
+              <button type="button" class="ie-tool" id="ie-rot-180" title="旋转 180°" aria-label="旋转 180°">180°</button>
+              <button type="button" class="ie-tool" id="ie-flip-h" title="水平翻转" aria-label="水平翻转">⇆</button>
+              <button type="button" class="ie-tool" id="ie-flip-v" title="垂直翻转" aria-label="垂直翻转">⇅</button>
+            </div>
+          </div>
+          <div class="ie-canvas-wrap" id="ie-canvas-wrap">
+            <div class="ie-canvas-box" id="ie-canvas-box" hidden>
+              <canvas id="ie-canvas" aria-label="图片编辑预览"></canvas>
+              <div id="ie-crop" hidden>
+                <i class="ie-handle" data-ie-handle="nw"></i>
+                <i class="ie-handle" data-ie-handle="ne"></i>
+                <i class="ie-handle" data-ie-handle="sw"></i>
+                <i class="ie-handle" data-ie-handle="se"></i>
+                <i class="ie-handle" data-ie-handle="n"></i>
+                <i class="ie-handle" data-ie-handle="e"></i>
+                <i class="ie-handle" data-ie-handle="s"></i>
+                <i class="ie-handle" data-ie-handle="w"></i>
+              </div>
+            </div>
+            <p class="ef-empty" id="ie-empty">选择左侧图片开始编辑，或从图片查看器点「图片编辑」。</p>
+          </div>
+          <div class="ie-crop-row">
+            <label class="ie-crop-label">裁剪比例
+              <select id="ie-aspect">
+                <option value="free">自由裁剪</option>
+                <option value="original">原图比例</option>
+                <option value="1:1">1 : 1</option>
+                <option value="4:3">4 : 3</option>
+                <option value="3:4">3 : 4</option>
+                <option value="3:2">3 : 2</option>
+                <option value="2:3">2 : 3</option>
+                <option value="16:9">16 : 9</option>
+                <option value="9:16">9 : 16</option>
+              </select>
+            </label>
+            <button class="ef-btn small ghost" type="button" id="ie-crop-reset">重置裁剪</button>
+            <span class="ie-hint">拖动取景框移动，拖四角 / 边线缩放</span>
+          </div>
+        </section>
+        <aside class="ie-controls">
+          <details open>
+            <summary>滤镜预设</summary>
+            <div class="ie-presets" id="ie-presets">
+              <button type="button" data-ie-preset="original" class="active">原图</button>
+              <button type="button" data-ie-preset="vivid">鲜明</button>
+              <button type="button" data-ie-preset="mono">黑白</button>
+              <button type="button" data-ie-preset="film">胶片</button>
+              <button type="button" data-ie-preset="warm">暖阳</button>
+              <button type="button" data-ie-preset="cool">冷调</button>
+              <button type="button" data-ie-preset="faded">褪色</button>
+              <button type="button" data-ie-preset="cyber">赛博</button>
+            </div>
+          </details>
+          <details open>
+            <summary>调色</summary>
+            <div class="ie-adjust">
+              <label>亮度 <output data-ie-out="brightness">0</output><input type="range" data-ie-adjust="brightness" min="-100" max="100" value="0" /></label>
+              <label>对比度 <output data-ie-out="contrast">0</output><input type="range" data-ie-adjust="contrast" min="-100" max="100" value="0" /></label>
+              <label>饱和度 <output data-ie-out="saturation">0</output><input type="range" data-ie-adjust="saturation" min="-100" max="100" value="0" /></label>
+              <label>色温 <output data-ie-out="temperature">0</output><input type="range" data-ie-adjust="temperature" min="-100" max="100" value="0" /></label>
+              <label>色调 <output data-ie-out="tint">0</output><input type="range" data-ie-adjust="tint" min="-100" max="100" value="0" /></label>
+              <label>色相 <output data-ie-out="hue">0</output><input type="range" data-ie-adjust="hue" min="-180" max="180" value="0" /></label>
+              <label>模糊 <output data-ie-out="blur">0</output><input type="range" data-ie-adjust="blur" min="0" max="24" step="0.5" value="0" /></label>
+              <label>暗角 <output data-ie-out="vignette">0</output><input type="range" data-ie-adjust="vignette" min="0" max="100" value="0" /></label>
+              <label>灰度 <output data-ie-out="grayscale">0</output><input type="range" data-ie-adjust="grayscale" min="0" max="100" value="0" /></label>
+              <label>复古 <output data-ie-out="sepia">0</output><input type="range" data-ie-adjust="sepia" min="0" max="100" value="0" /></label>
+            </div>
+          </details>
+          <details open>
+            <summary>输出</summary>
+            <div class="ie-output">
+              <label>最大边
+                <select id="ie-size">
+                  <option value="0">原始尺寸</option>
+                  <option value="1024">1024 px</option>
+                  <option value="1600">1600 px</option>
+                  <option value="2400" selected>2400 px</option>
+                  <option value="4096">4096 px</option>
+                </select>
+              </label>
+              <label>格式
+                <select id="ie-format">
+                  <option value="jpeg">JPEG</option>
+                  <option value="png">PNG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </label>
+              <label>质量 <output id="ie-quality-val">92</output><input type="range" id="ie-quality" min="1" max="100" value="92" /></label>
+              <label>保存文件夹<input id="ie-folder" list="ie-folders" value="编辑" data-no-i18n /></label>
+              <datalist id="ie-folders"></datalist>
+              <label>文件名（留空自动）<input id="ie-name" placeholder="edited-…" data-no-i18n /></label>
+              <div class="ie-save-row">
+                <button class="ef-btn go" type="button" id="ie-save">保存到媒体库</button>
+                <button class="ef-btn" type="button" id="ie-download">下载</button>
+                <button class="ef-btn ghost" type="button" id="ie-reset">重置编辑</button>
+              </div>
+              <p class="ie-hint" id="ie-output-info"></p>
+            </div>
+          </details>
+          <p class="ie-hint">编辑只产生新副本，不覆盖原图。裁剪 / 旋转 / 调色全部在浏览器 Canvas 中完成。</p>
+        </aside>
+      </div>
+    </div>
+  </dialog>
   <dialog class="st-dialog" id="image-stack" aria-labelledby="st-title">
     <div class="st-shell">
       <header class="np-head">

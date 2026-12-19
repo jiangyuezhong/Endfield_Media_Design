@@ -1499,6 +1499,7 @@ function wireSd() {
     if (item.dataset.panel === 'sd-webui') openSd('txt2img');
     else if (item.dataset.panel === 'netease') openNetease();
     else if (item.dataset.panel === 'image-stack') openImageStack();
+    else if (item.dataset.panel === 'image-editor') openImageEditor();
   });
   document.addEventListener('click', (event) => {
     if (!menu || menu.hidden) return;
@@ -2284,6 +2285,625 @@ function wireImageStack() {
   });
   stEl.run?.addEventListener('click', stRun);
   stEl.save?.addEventListener('click', stSave);
+}
+
+/* ------------------------------------------------------------------ *
+ * Image editor panel (image-editor extension, browser Canvas)
+ * ------------------------------------------------------------------ */
+const ieEl = {
+  dialog: document.getElementById('image-editor'),
+  badge: document.getElementById('ie-badge'),
+  close: document.getElementById('ie-close'),
+  search: document.getElementById('ie-search'),
+  grid: document.getElementById('ie-grid'),
+  more: document.getElementById('ie-more'),
+  sourceCount: document.getElementById('ie-source-count'),
+  sourceName: document.getElementById('ie-source-name'),
+  sourceInfo: document.getElementById('ie-source-info'),
+  canvasWrap: document.getElementById('ie-canvas-wrap'),
+  canvasBox: document.getElementById('ie-canvas-box'),
+  canvas: document.getElementById('ie-canvas'),
+  crop: document.getElementById('ie-crop'),
+  empty: document.getElementById('ie-empty'),
+  aspect: document.getElementById('ie-aspect'),
+  cropReset: document.getElementById('ie-crop-reset'),
+  rotLeft: document.getElementById('ie-rot-left'),
+  rotRight: document.getElementById('ie-rot-right'),
+  rot180: document.getElementById('ie-rot-180'),
+  flipH: document.getElementById('ie-flip-h'),
+  flipV: document.getElementById('ie-flip-v'),
+  presets: document.getElementById('ie-presets'),
+  controls: document.querySelector('.ie-controls'),
+  size: document.getElementById('ie-size'),
+  format: document.getElementById('ie-format'),
+  quality: document.getElementById('ie-quality'),
+  qualityVal: document.getElementById('ie-quality-val'),
+  folder: document.getElementById('ie-folder'),
+  folders: document.getElementById('ie-folders'),
+  name: document.getElementById('ie-name'),
+  save: document.getElementById('ie-save'),
+  download: document.getElementById('ie-download'),
+  reset: document.getElementById('ie-reset'),
+  outputInfo: document.getElementById('ie-output-info'),
+};
+const ieAdjustNames = ['brightness', 'contrast', 'saturation', 'temperature', 'tint', 'hue', 'blur', 'vignette', 'grayscale', 'sepia'];
+const iePresets = {
+  original: { brightness: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, hue: 0, blur: 0, vignette: 0, grayscale: 0, sepia: 0 },
+  vivid: { brightness: 2, contrast: 12, saturation: 18, temperature: 0, tint: 0, hue: 0, blur: 0, vignette: 0, grayscale: 0, sepia: 0 },
+  mono: { brightness: 0, contrast: 10, saturation: 0, temperature: 0, tint: 0, hue: 0, blur: 0, vignette: 0, grayscale: 100, sepia: 0 },
+  film: { brightness: 0, contrast: 8, saturation: -12, temperature: 8, tint: 0, hue: 0, blur: 0, vignette: 24, grayscale: 0, sepia: 12 },
+  warm: { brightness: 4, contrast: 4, saturation: 6, temperature: 28, tint: 0, hue: 0, blur: 0, vignette: 0, grayscale: 0, sepia: 0 },
+  cool: { brightness: 0, contrast: 6, saturation: 0, temperature: -28, tint: -4, hue: 0, blur: 0, vignette: 0, grayscale: 0, sepia: 0 },
+  faded: { brightness: 6, contrast: -12, saturation: -22, temperature: 0, tint: 0, hue: 0, blur: 0, vignette: 0, grayscale: 0, sepia: 8 },
+  cyber: { brightness: 0, contrast: 18, saturation: 35, temperature: 0, tint: -22, hue: 0, blur: 0, vignette: 30, grayscale: 0, sepia: 0 },
+};
+const ieState = {
+  item: null,
+  image: null,
+  imgW: 0,
+  imgH: 0,
+  rotation: 0,
+  flipH: false,
+  flipV: false,
+  crop: { x: 0, y: 0, w: 1, h: 1 },
+  aspect: 'free',
+  adjust: { ...iePresets.original },
+  preset: 'original',
+  list: { items: [], total: 0, offset: 0, loading: false, loaded: false, query: '' },
+  configLoaded: false,
+  busy: false,
+  raf: 0,
+  work: document.createElement('canvas'),
+};
+
+function ieStatus(text, ok) {
+  if (!ieEl.badge) return;
+  ieEl.badge.textContent = text || '就绪';
+  ieEl.badge.dataset.ok = ok === true ? 'yes' : ok === false ? 'no' : 'wait';
+}
+
+function ieSyncAdjustUi() {
+  document.querySelectorAll('[data-ie-adjust]').forEach((input) => {
+    input.value = ieState.adjust[input.dataset.ieAdjust] ?? 0;
+  });
+  document.querySelectorAll('[data-ie-out]').forEach((output) => {
+    output.textContent = String(ieState.adjust[output.dataset.ieOut] ?? 0);
+  });
+  document.querySelectorAll('[data-ie-preset]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.iePreset === ieState.preset);
+  });
+  if (ieEl.qualityVal) ieEl.qualityVal.textContent = ieEl.quality ? ieEl.quality.value : '92';
+}
+
+function ieResetAdjust() {
+  ieState.adjust = { ...iePresets.original };
+  ieState.preset = 'original';
+  ieSyncAdjustUi();
+}
+
+function ieOrientedDims() {
+  return ieState.rotation % 180 ? { width: ieState.imgH, height: ieState.imgW } : { width: ieState.imgW, height: ieState.imgH };
+}
+
+function ieResetCrop() {
+  ieState.crop = { x: 0, y: 0, w: 1, h: 1 };
+  ieState.aspect = 'free';
+  if (ieEl.aspect) ieEl.aspect.value = 'free';
+}
+
+function ieClamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function ieUpdateOverlay() {
+  if (!ieEl.crop) return;
+  const crop = ieState.crop;
+  ieEl.crop.hidden = !ieState.image;
+  ieEl.crop.style.left = `${crop.x * 100}%`;
+  ieEl.crop.style.top = `${crop.y * 100}%`;
+  ieEl.crop.style.width = `${crop.w * 100}%`;
+  ieEl.crop.style.height = `${crop.h * 100}%`;
+}
+
+function ieOutputDims() {
+  const dims = ieOrientedDims();
+  const cw = dims.width * ieState.crop.w;
+  const ch = dims.height * ieState.crop.h;
+  const maxSide = Number(ieEl.size?.value) || 0;
+  const scale = maxSide > 0 && Math.max(cw, ch) > maxSide ? maxSide / Math.max(cw, ch) : 1;
+  return { width: Math.max(1, Math.round(cw * scale)), height: Math.max(1, Math.round(ch * scale)), cw, ch, scale };
+}
+
+function ieUpdateInfo() {
+  if (!ieState.image) return;
+  const dims = ieOrientedDims();
+  const out = ieOutputDims();
+  if (ieEl.sourceInfo) {
+    const size = ieState.item && ieState.item.size ? ` · ${fmtBytes(ieState.item.size)}` : '';
+    const place = ieState.item && ieState.item.collection && ieState.item.collection.name ? ` · ${ieState.item.collection.name}` : '';
+    ieEl.sourceInfo.textContent = `${dims.width} × ${dims.height}${size}${place}`;
+  }
+  if (ieEl.outputInfo) {
+    const format = String(ieEl.format?.value || 'jpeg').toUpperCase();
+    ieEl.outputInfo.textContent = `裁剪 ${Math.round(out.cw)} × ${Math.round(out.ch)} → 输出 ${out.width} × ${out.height} · ${format}`;
+  }
+}
+
+function ieFilterString(scale) {
+  const a = ieState.adjust;
+  const brightness = Math.max(0, 1 + a.brightness / 100);
+  const contrast = Math.max(0, 1 + a.contrast / 100);
+  const saturate = Math.max(0, 1 + a.saturation / 100);
+  return `brightness(${brightness}) contrast(${contrast}) saturate(${saturate}) hue-rotate(${a.hue}deg) blur(${a.blur * scale}px) grayscale(${a.grayscale}%) sepia(${a.sepia}%)`;
+}
+
+function ieRenderFull(scale) {
+  const img = ieState.image;
+  if (!img) return null;
+  const W = ieState.imgW;
+  const H = ieState.imgH;
+  const rad = ieState.rotation * Math.PI / 180;
+  const dims = ieOrientedDims();
+  const cw = Math.max(1, Math.round(dims.width * scale));
+  const ch = Math.max(1, Math.round(dims.height * scale));
+  const work = ieState.work;
+  work.width = cw;
+  work.height = ch;
+  const ctx = work.getContext('2d');
+  if (!ctx) return work;
+  ctx.save();
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.translate(cw / 2, ch / 2);
+  ctx.rotate(rad);
+  ctx.scale(ieState.flipH ? -1 : 1, ieState.flipV ? -1 : 1);
+  if ('filter' in ctx) ctx.filter = ieFilterString(scale);
+  ctx.drawImage(img, -(W * scale) / 2, -(H * scale) / 2, W * scale, H * scale);
+  ctx.restore();
+  const a = ieState.adjust;
+  if (a.temperature) {
+    const alpha = Math.min(0.4, Math.abs(a.temperature) / 100 * 0.4);
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = a.temperature > 0 ? `rgba(255,150,60,${alpha})` : `rgba(60,150,255,${alpha})`;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
+  if (a.tint) {
+    const alpha = Math.min(0.34, Math.abs(a.tint) / 100 * 0.34);
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = a.tint > 0 ? `rgba(255,70,200,${alpha})` : `rgba(70,255,170,${alpha})`;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
+  if (a.vignette) {
+    const gradient = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.32, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
+    gradient.addColorStop(0, 'rgba(0,0,0,0)');
+    gradient.addColorStop(1, `rgba(0,0,0,${(a.vignette / 100) * 0.85})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  return work;
+}
+
+function ieFitCanvas() {
+  if (!ieState.image || !ieEl.canvas || !ieEl.canvasBox || !ieEl.canvasWrap || ieEl.canvasBox.hidden) return;
+  const availW = Math.max(80, ieEl.canvasWrap.clientWidth - 24);
+  const availH = Math.max(80, ieEl.canvasWrap.clientHeight - 24);
+  const scale = Math.min(1, availW / ieEl.canvas.width, availH / ieEl.canvas.height);
+  const w = Math.max(1, Math.round(ieEl.canvas.width * scale));
+  const h = Math.max(1, Math.round(ieEl.canvas.height * scale));
+  ieEl.canvas.style.width = `${w}px`;
+  ieEl.canvas.style.height = `${h}px`;
+  ieEl.canvasBox.style.width = `${w}px`;
+  ieEl.canvasBox.style.height = `${h}px`;
+  ieUpdateOverlay();
+}
+
+function ieRenderPreview() {
+  if (!ieState.image || !ieEl.canvas) return;
+  const dims = ieOrientedDims();
+  const scale = Math.min(1, 1800 / Math.max(dims.width, dims.height));
+  const work = ieRenderFull(scale);
+  if (!work) return;
+  ieEl.canvas.width = work.width;
+  ieEl.canvas.height = work.height;
+  const ctx = ieEl.canvas.getContext('2d');
+  ctx.clearRect(0, 0, work.width, work.height);
+  ctx.drawImage(work, 0, 0);
+  ieEl.canvasBox.hidden = false;
+  if (ieEl.empty) ieEl.empty.hidden = true;
+  ieUpdateOverlay();
+  ieUpdateInfo();
+  ieFitCanvas();
+}
+
+function ieSchedulePreview() {
+  cancelAnimationFrame(ieState.raf);
+  ieState.raf = requestAnimationFrame(() => ieRenderPreview());
+}
+
+function ieExportCanvas() {
+  if (!ieState.image) throw new Error('还没有选择图片');
+  const W = ieState.imgW;
+  const H = ieState.imgH;
+  const dims = ieOrientedDims();
+  const out = ieOutputDims();
+  const crop = ieState.crop;
+  const work = ieRenderFull(out.scale);
+  const sx = Math.max(0, Math.round(crop.x * dims.width * out.scale));
+  const sy = Math.max(0, Math.round(crop.y * dims.height * out.scale));
+  const sw = Math.max(1, Math.min(work.width - sx, Math.round(crop.w * dims.width * out.scale)));
+  const sh = Math.max(1, Math.min(work.height - sy, Math.round(crop.h * dims.height * out.scale)));
+  const format = String(ieEl.format?.value || 'jpeg');
+  const result = document.createElement('canvas');
+  result.width = sw;
+  result.height = sh;
+  const ctx = result.getContext('2d');
+  if (format === 'jpeg') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, sw, sh);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(work, sx, sy, sw, sh, 0, 0, sw, sh);
+  return { canvas: result, width: sw, height: sh, format };
+}
+
+function ieExportBlob() {
+  const { canvas, format } = ieExportCanvas();
+  const mime = format === 'png' ? 'image/png' : format === 'webp' ? 'image/webp' : 'image/jpeg';
+  const quality = Math.max(0.01, Math.min(1, Number(ieEl.quality?.value || 92) / 100));
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve({ blob, mime, format });
+      else reject(new Error('图片导出失败'));
+    }, mime, format === 'png' ? undefined : quality);
+  });
+}
+
+async function ieReadBlobDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('读取导出数据失败'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function iePopulateFolders() {
+  if (!ieEl.folders) return;
+  const names = (state.library?.collections || []).map((collection) => collection.name).filter(Boolean);
+  ieEl.folders.innerHTML = names.map((name) => `<option value="${esc(name)}"></option>`).join('');
+}
+
+function ieRenderList() {
+  if (!ieEl.grid) return;
+  const list = ieState.list;
+  if (!list.items.length) {
+    ieEl.grid.innerHTML = list.loading ? '<p class="ef-empty">读取图片列表…</p>' : '<p class="ef-empty">没有找到图片。</p>';
+  } else {
+    ieEl.grid.innerHTML = list.items.map((item) => `<button type="button" class="ie-pick${ieState.item && ieState.item.id === item.id ? ' on' : ''}" data-ie-item="${esc(item.id)}" title="${esc(item.name)}"><img loading="lazy" src="/api/thumb/${encodeURIComponent(item.id)}?w=180" alt="" /><span>${esc(item.name)}</span></button>`).join('');
+  }
+  if (ieEl.sourceCount) ieEl.sourceCount.textContent = `${list.items.length} / ${list.total}`;
+  if (ieEl.more) ieEl.more.disabled = list.loading || list.items.length >= list.total;
+}
+
+async function ieLoadList(reset = false) {
+  const list = ieState.list;
+  if (list.loading) return;
+  if (reset) {
+    list.items = [];
+    list.total = 0;
+    list.offset = 0;
+    list.loaded = true;
+    list.query = ieEl.search ? ieEl.search.value.trim() : '';
+    list.loading = false;
+  }
+  if (list.items.length >= list.total && list.loaded && list.total > 0) return;
+  list.loading = true;
+  if (reset) ieRenderList();
+  try {
+    const params = new URLSearchParams({ kind: 'image', limit: '60', offset: String(list.offset) });
+    if (list.query) params.set('q', list.query);
+    const data = await api(`/api/items?${params.toString()}`);
+    const rows = Array.isArray(data.items) ? data.items : [];
+    const seen = new Set(list.items.map((item) => item.id));
+    for (const row of rows) if (!seen.has(row.id)) list.items.push(row);
+    list.total = Number(data.total) || list.items.length;
+    list.offset += rows.length;
+    list.loaded = true;
+  } catch (error) {
+    if (ieEl.grid) ieEl.grid.innerHTML = `<p class="ef-empty">${esc(error.message || '图片列表读取失败')}</p>`;
+  } finally {
+    list.loading = false;
+    ieRenderList();
+  }
+}
+
+function ieResetTransform() {
+  ieState.rotation = 0;
+  ieState.flipH = false;
+  ieState.flipV = false;
+  ieResetCrop();
+}
+
+function ieResetAll() {
+  ieResetTransform();
+  ieResetAdjust();
+  ieRenderPreview();
+  ieUpdateInfo();
+}
+
+async function ieLoadSource(id) {
+  if (!id) return;
+  ieStatus('读取图片…', null);
+  try {
+    const detail = await api(`/api/items/${encodeURIComponent(id)}`);
+    const item = detail.item || {};
+    const ext = String(item.ext || '').toLowerCase();
+    const candidates = ['.heic', '.heif', '.tif', '.tiff'].includes(ext)
+      ? [`/api/thumb/${encodeURIComponent(id)}?w=2400`, `/media/${encodeURIComponent(id)}`]
+      : [`/media/${encodeURIComponent(id)}`, `/api/thumb/${encodeURIComponent(id)}?w=2400`];
+    let img = null;
+    let lastError = null;
+    for (const src of candidates) {
+      try {
+        img = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.decoding = 'async';
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error('图片解码失败'));
+          image.src = src;
+        });
+        break;
+      } catch (error) { lastError = error; }
+    }
+    if (!img) throw lastError || new Error('图片解码失败');
+    item.collection = detail.collection || item.collection || null;
+    ieState.item = item;
+    ieState.image = img;
+    ieState.imgW = img.naturalWidth || img.width;
+    ieState.imgH = img.naturalHeight || img.height;
+    ieState.rotation = 0;
+    ieState.flipH = false;
+    ieState.flipV = false;
+    ieResetCrop();
+    ieResetAdjust();
+    if (ieEl.sourceName) ieEl.sourceName.textContent = item.name || item.fileName || item.id;
+    if (ieEl.name) ieEl.name.value = `${item.name || 'edited'}-edited`;
+    iePopulateFolders();
+    ieRenderList();
+    ieRenderPreview();
+    ieStatus('就绪', true);
+  } catch (error) {
+    ieStatus(error.message || '读取失败', false);
+    toast(error.message || '图片读取失败');
+  }
+}
+
+function openImageEditor(itemId) {
+  if (!ieEl.dialog) return;
+  if (!ieEl.dialog.open) ieEl.dialog.showModal();
+  if (!ieState.configLoaded) {
+    ieState.configLoaded = true;
+    fetch('/api/ext/image-editor/status', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!data || !data.ok) return;
+        try {
+          if (ieEl.folder && !localStorage.getItem('efmdEditorFolder')) ieEl.folder.value = data.defaultFolder || '编辑';
+        } catch {
+          if (ieEl.folder) ieEl.folder.value = data.defaultFolder || '编辑';
+        }
+        if (ieEl.format && data.format) ieEl.format.value = ['jpeg', 'png', 'webp'].includes(data.format) ? data.format : 'jpeg';
+        if (ieEl.quality && data.quality) {
+          ieEl.quality.value = data.quality;
+          if (ieEl.qualityVal) ieEl.qualityVal.textContent = data.quality;
+        }
+        if (ieEl.size && data.maxSide != null) {
+          const value = String(data.maxSide);
+          if ([...ieEl.size.options].some((option) => option.value === value)) ieEl.size.value = value;
+        }
+        ieUpdateInfo();
+      })
+      .catch(() => {});
+  }
+  if (!ieState.list.loaded) void ieLoadList(true);
+  if (itemId) void ieLoadSource(itemId);
+  ieStatus(ieState.image ? '就绪' : '请选择图片', null);
+}
+
+async function ieSave() {
+  if (!ieState.image || ieState.busy) return;
+  ieState.busy = true;
+  if (ieEl.save) ieEl.save.disabled = true;
+  ieStatus('保存中…', null);
+  try {
+    const exported = await ieExportBlob();
+    const data = await ieReadBlobDataUrl(exported.blob);
+    const folder = String(ieEl.folder?.value || '编辑').trim() || '编辑';
+    const name = String(ieEl.name?.value || '').trim() || `${ieState.item?.name || 'edited'}-edited`;
+    const response = await fetch('/api/ext/image-editor/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data, folder, name }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.message || '保存失败');
+    ieStatus(`已保存：${result.folder}/${result.file}`, true);
+    toast(`已保存到媒体库：${result.folder}/${result.file}`);
+    try { localStorage.setItem('efmdEditorFolder', folder); } catch {}
+    if (typeof ensureLibrary === 'function') await ensureLibrary(true);
+    iePopulateFolders();
+    if (ieState.list.loaded) void ieLoadList(true);
+  } catch (error) {
+    ieStatus(error.message || '保存失败', false);
+    toast(error.message || '保存失败');
+  } finally {
+    ieState.busy = false;
+    if (ieEl.save) ieEl.save.disabled = false;
+  }
+}
+
+async function ieDownload() {
+  if (!ieState.image) return;
+  try {
+    const exported = await ieExportBlob();
+    const url = URL.createObjectURL(exported.blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    const base = String(ieEl.name?.value || '').trim() || `${ieState.item?.name || 'edited'}-edited`;
+    anchor.download = `${base}.${exported.format === 'jpeg' ? 'jpg' : exported.format}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 6000);
+    ieStatus('已准备下载', true);
+  } catch (error) {
+    ieStatus(error.message || '导出失败', false);
+  }
+}
+
+function wireImageEditor() {
+  if (!ieEl.dialog) return;
+  try {
+    const savedFolder = localStorage.getItem('efmdEditorFolder');
+    if (savedFolder && ieEl.folder) ieEl.folder.value = savedFolder;
+  } catch {}
+  ieEl.close?.addEventListener('click', () => ieEl.dialog.close());
+  ieEl.search && (() => {
+    let timer = 0;
+    ieEl.search.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void ieLoadList(true), 240);
+    });
+  })();
+  ieEl.more?.addEventListener('click', () => void ieLoadList(false));
+  ieEl.grid?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ie-item]');
+    if (button) void ieLoadSource(button.dataset.ieItem);
+  });
+  ieEl.aspect?.addEventListener('change', () => {
+    const value = ieEl.aspect.value;
+    ieState.aspect = value;
+    if (!ieState.image || value === 'free') return;
+    if (value === 'original') {
+      ieState.crop = { x: 0, y: 0, w: 1, h: 1 };
+    } else {
+      const [rw, rh] = value.split(':').map(Number);
+      const dims = ieOrientedDims();
+      const normRatio = (rw / rh) * (dims.height / dims.width);
+      let w = 1;
+      let h = 1;
+      if (normRatio >= 1) h = 1 / normRatio;
+      else w = normRatio;
+      ieState.crop = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+    }
+    ieUpdateOverlay();
+    ieUpdateInfo();
+  });
+  ieEl.cropReset?.addEventListener('click', () => {
+    ieResetCrop();
+    ieUpdateOverlay();
+    ieUpdateInfo();
+  });
+  const rotate = (delta) => {
+    if (!ieState.image) return;
+    ieState.rotation = (ieState.rotation + delta + 360) % 360;
+    ieResetCrop();
+    ieSchedulePreview();
+    ieUpdateInfo();
+  };
+  ieEl.rotLeft?.addEventListener('click', () => rotate(-90));
+  ieEl.rotRight?.addEventListener('click', () => rotate(90));
+  ieEl.rot180?.addEventListener('click', () => rotate(180));
+  ieEl.flipH?.addEventListener('click', () => { if (!ieState.image) return; ieState.flipH = !ieState.flipH; ieResetCrop(); ieSchedulePreview(); ieUpdateInfo(); });
+  ieEl.flipV?.addEventListener('click', () => { if (!ieState.image) return; ieState.flipV = !ieState.flipV; ieResetCrop(); ieSchedulePreview(); ieUpdateInfo(); });
+  ieEl.presets?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ie-preset]');
+    if (!button || !ieState.image) return;
+    const preset = iePresets[button.dataset.iePreset] || iePresets.original;
+    ieState.adjust = { ...iePresets.original, ...preset };
+    ieState.preset = button.dataset.iePreset;
+    ieSyncAdjustUi();
+    ieSchedulePreview();
+  });
+  document.querySelectorAll('[data-ie-adjust]').forEach((input) => {
+    input.addEventListener('input', () => {
+      if (!ieState.image) return;
+      const value = Number(input.value);
+      ieState.adjust[input.dataset.ieAdjust] = Number.isFinite(value) ? value : 0;
+      ieState.preset = 'custom';
+      ieSyncAdjustUi();
+      ieSchedulePreview();
+    });
+  });
+  ieEl.quality?.addEventListener('input', ieSyncAdjustUi);
+  ieEl.size?.addEventListener('change', ieUpdateInfo);
+  ieEl.format?.addEventListener('change', ieUpdateInfo);
+  ieEl.reset?.addEventListener('click', () => { if (ieState.image) { ieResetAll(); ieStatus('已重置', true); } });
+  ieEl.save?.addEventListener('click', () => void ieSave());
+  ieEl.download?.addEventListener('click', () => void ieDownload());
+
+  // Crop box: drag to move, drag handles to resize.
+  ieEl.crop?.addEventListener('pointerdown', (event) => {
+    if (!ieState.image) return;
+    const handle = event.target.closest('[data-ie-handle]')?.dataset.ieHandle || 'move';
+    const rect = ieEl.canvasBox.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    event.preventDefault();
+    const start = { x: event.clientX, y: event.clientY, crop: { ...ieState.crop }, handle, width: rect.width, height: rect.height };
+    const min = 0.05;
+    const onMove = (moveEvent) => {
+      const dx = (moveEvent.clientX - start.x) / start.width;
+      const dy = (moveEvent.clientY - start.y) / start.height;
+      let { x, y, w, h } = start.crop;
+      if (handle === 'move') {
+        x = ieClamp(x + dx, 0, 1 - w);
+        y = ieClamp(y + dy, 0, 1 - h);
+      } else {
+        if (handle.includes('w')) {
+          const right = x + w;
+          x = ieClamp(x + dx, 0, right - min);
+          w = right - x;
+        }
+        if (handle.includes('e')) w = ieClamp(w + dx, min, 1 - x);
+        if (handle.includes('n')) {
+          const bottom = y + h;
+          y = ieClamp(y + dy, 0, bottom - min);
+          h = bottom - y;
+        }
+        if (handle.includes('s')) h = ieClamp(h + dy, min, 1 - y);
+      }
+      ieState.crop = { x, y, w, h };
+      if (ieState.aspect !== 'free') {
+        ieState.aspect = 'free';
+        if (ieEl.aspect) ieEl.aspect.value = 'free';
+      }
+      ieUpdateOverlay();
+      ieUpdateInfo();
+    };
+    const onUp = () => {
+      ieEl.crop.removeEventListener('pointermove', onMove);
+      ieEl.crop.removeEventListener('pointerup', onUp);
+      ieEl.crop.removeEventListener('pointercancel', onUp);
+      try { ieEl.crop.releasePointerCapture(event.pointerId); } catch {}
+    };
+    ieEl.crop.setPointerCapture?.(event.pointerId);
+    ieEl.crop.addEventListener('pointermove', onMove);
+    ieEl.crop.addEventListener('pointerup', onUp);
+    ieEl.crop.addEventListener('pointercancel', onUp);
+  });
+
+  document.getElementById('viewer-edit')?.addEventListener('click', () => {
+    const item = state.viewerList?.[state.viewerIndex];
+    if (!item) return;
+    viewerEl.close();
+    openImageEditor(item.id);
+  });
+  window.addEventListener('resize', ieFitCanvas);
+  if (window.ResizeObserver && ieEl.canvasWrap) new ResizeObserver(() => ieFitCanvas()).observe(ieEl.canvasWrap);
 }
 
 /* ------------------------------------------------------------------ *
@@ -4958,6 +5578,7 @@ wireTheme(document);
 wireSd();
 wireNetease();
 wireImageStack();
+wireImageEditor();
 wireViz();
 wireViewer();
 wirePlayer();

@@ -615,6 +615,7 @@ APK 构建需要 JDK 17 与 Android SDK 35（build-tools 35、platform 35），�
 - 竖屏播放器 / 正在播放修复：主题侧栏偏移只在桌面断点生效，手机播放条不再被挤成窄条；正在播放的封面、标题与笔记区改为正常网格流。横屏短视口下正在播放弹窗压缩并独立滚动，频谱/波形使用对比度更高的 `--ef-viz-accent`，不再粉底粉字。
 - 扩展开法：[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)，把 `.mjs` 放进 `extensions/` 即可挂载到 `/api/ext/<id>`。
 - 插件安装 / 配置 / 导航入口：[`docs/PLUGINS.md`](docs/PLUGINS.md)，本机后台 `http://127.0.0.1:8788`。
+- **图片编辑插件（`plugins/image-editor.mjs`）**：入口「插件 → 图片编辑」或图片查看器顶部「图片编辑」。浏览器 Canvas 裁剪 / 旋转 / 翻转 / 缩放 / 10 项调色 / 8 个滤镜预设，导出 JPEG / PNG / WebP 并另存到媒体库（不覆盖原图）。说明见 [`docs/IMAGE-EDITOR.md`](docs/IMAGE-EDITOR.md)。
 
 
 ## 内置内核客户端

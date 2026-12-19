@@ -679,5 +679,6 @@ Windows 服务窗口已关闭、端口被占用，或防火墙未放行。
 - 「关闭主题特效」：停用主题自定义 JS、视频背景、毛玻璃 / 模糊、过渡与循环动画，保留静态配色和背景；适合安卓 WebView。设置保存在当前浏览器，`prefers-reduced-motion` 自动生效。
 - 恢复原装：主题页「恢复默认主题」始终可见；如果主题把页面弄坏，直接打开 `/?theme=default` 即可强制恢复原装 Endfield 主题。
 - 网页左上角的 EFMD 品牌图标已换成与 Android 应用相同的字母应用图标（同时用于 favicon / PWA 图标）；各主题的圆角与光环装饰继续生效。
+- 主题编辑器（`/themes/editor`）：在主题页右上角点「打开主题编辑器」新建主题，或在已安装主题卡片点「编辑」。左侧改配色 / 背景图 / 封面 / 字体上传 / 布局 / 歌词 / 频谱 / 视频 / 导航 JSON / 自定义 CSS·JS，右侧实时预览（桌面 1440 / 手机 390，首页 / 播放器 / 正在播放，夜间预览）。可仅保存、保存并启用、导出 `.efmdtheme`；素材支持 png/jpeg/webp/gif/svg/avif 图片与 woff2/woff/ttf/otf 字体，单个素材上限 20MB。修改 ID 保存为副本时会自动改写 CSS/JS 里的旧 `data-ef-theme` 选择器。
 - 播放器修复：竖屏音乐播放条不再被左侧栏偏移挤窄；正在播放弹窗的封面 / 标题 / 笔记区在手机上正常排布。横屏短视口下弹窗内容自适应并独立滚动，频谱使用高对比 `--ef-viz-accent`。
 - 插件通过 CSS 变量与 `EFMDTheme.colors()` 读取主题色；格式与 API 见 `docs/THEMES.md`，示例源在 `themes-samples/koharu-sky/`，`node scripts/build-theme.mjs koharu-sky` 重新打包。

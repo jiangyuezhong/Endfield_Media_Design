@@ -160,6 +160,34 @@ koharu-sky.efmdtheme (zip)
 
 主题脚本可用 `EFMDTheme.effects` 读取是否开启；也可调用 `EFMDTheme.setEffects(false)`。该设置按浏览器保存，适合安卓 WebView 与低性能设备。
 
+## 6. 可视化主题编辑器（`/themes/editor`）
+
+打开方式：
+
+- 主题页右上角「打开主题编辑器」→ 新建空白主题；
+- 「已安装主题」卡片的「编辑」→ `/themes/editor?id=<id>` 载入已安装主题；
+- 顶部「载入已安装主题」下拉可切换要编辑的主题。
+
+编辑器分两栏：
+
+1. **左侧表单**：基础信息（id / 名称 / 作者 / 版本 / 描述 / 默认模式）、浅色与深色 tokens、背景图与卡片预览图上传、背景遮罩 / 模糊 / 亮度 / 位置、字体上传与字体栈、nav / player / card / glass / radius / pageWidth / navWidth、歌词样式与高亮、音频频谱 / 封面形状 / 播放器高度、视频圆角 / 发光、入口 JSON（`navigation.entries`）、自定义 CSS / JS。
+2. **右侧实时预览**：使用与真实站点相同的 `endfield.css` / `styles.css` / `theme.css` 的静态预览，可选择「桌面 1440 / 手机 390」「首页 / 播放器 / 正在播放」「夜间预览」。配色、tokens、背景、字体、布局、歌词与自定义 CSS 改动约 160ms 后刷新预览；已上传图片 / 字体立即出现在预览里。自定义 JS 拥有完整页面权限，静态预览不执行它，保存并启用后才会实际运行。
+
+保存行为：
+
+- **仅保存**：创建 / 更新主题，不改当前激活主题；**保存并启用**：保存后立即切换激活。
+- 修改 ID 并保存为副本时，编辑器会把 CSS / JS 里的 `data-ef-theme="旧ID"` 选择器改写为新 ID，并复制原主题的字体 / 背景文件。覆盖同名主题前会弹出确认。
+- 上传内容：背景图与卡片预览图支持 png / jpeg / webp / gif / svg / avif；字体支持 woff2 / woff / ttf / otf。素材以 base64 data URL 提交，单个素材上限 20MB，整体 JSON 上限 32MB。
+- 保存位置：`themes/<id>/theme.css`、`theme.js`、`theme.json`；内联 `customCss` / `customJs` 会被合并进这两个文件，后续导出与重新导入保持完整。
+- 「导出 .efmdtheme」会先保存，再下载 zip；导出内容包含编辑器写入的 CSS、JS、背景图、封面与字体。
+- 预览是使用同款样式表的静态页面（不是 iframe 里跑完整 SPA），不加载主题脚本、不请求媒体接口，因此编辑大字体 / 大背景时也不会拖慢整个站点。
+
+服务端保存由 `ThemeStore.saveEditor()` 完成：校验 id、规范化 manifest、处理可选 data-URL 素材、写入 `theme.css` / `theme.js` / `theme.json`，采用临时目录替换以防半写主题包，移除该主题旧的导航覆盖并可选激活。主题包原有字体 / 背景文件在未替换时会保留。
+
+![主题编辑器桌面](screens/340-theme-editor-desktop.png)
+
+![主题编辑器手机](screens/341-theme-editor-mobile.png)
+
 ## 3. 自定义 CSS / JS
 
 - `css` 中的文件在应用样式之后加载，`html[data-ef-theme="<id>"]` 作用域下可直接覆盖任何组件；`customCss` 内联等价。
@@ -215,6 +243,8 @@ window.EFMDTheme.on('themechange', ({ colors }) => redrawWith(colors));
 | DELETE | `/api/themes/:id` | 同上 | 卸载主题（若为当前主题则自动回落默认） |
 | POST | `/api/themes/navigation` | 登录且非只读 | 保存当前主题 / 默认主题的入口覆盖；请求体 `{ "entries": [...] }` |
 | POST | `/api/themes/navigation/reset` | 同上 | 删除当前主题 / 默认主题的入口覆盖，回到主题包定义 |
+| GET | `/api/themes/:id/editor` | 登录 | 读取已安装主题的可编辑源码 `{ theme, cssText, jsText }` |
+| POST | `/api/themes/editor` | 登录且非只读 | 保存可视化编辑器：`{ id, baseId?, theme, cssText, jsText, assets?, activate? }` |
 
 开启登录后，主题资源与读取接口保持公开（登录页也要渲染主题），写操作走正常的登录 + editor/admin 角色校验。
 
@@ -258,3 +288,4 @@ window.EFMDTheme.on('themechange', ({ colors }) => redrawWith(colors));
 - 主题页的入口 JSON 保存、恢复主题定义、关闭 / 开启特效；关闭后 `#ef-theme-fx-canvas` 不创建、`backdrop-filter` 为 `none`、`EFMDTheme.effects === false`。
 - 安装样例：`summer-tide` 导入 / 启用 / 导出 / 删除；默认主题恢复与 `/?theme=default` 逃生入口。
 - 打包排除：`EFMD-Server.apk` 与 Windows 安装包内不存在 `themes-samples/`；示例只保留在仓库 / 单独的主题包里。
+- 主题编辑器：载入 `koharu-sky`、改 token 颜色实时刷新预览、切换 `layout.nav` / 首页·播放器·正在播放 / 桌面·手机；新建 `studio-test` 保存；上传背景图 / 封面 / `koharu-text.woff2` 字体并保存（manifest 记录字体与素材路径，真实站点字体 `loaded`、背景图生效）；修改 ID 保存副本时 CSS 中 `data-ef-theme='koharu-sky'` 改写为副本 ID。测试主题随后已删除，激活主题恢复 `koharu-sky`。

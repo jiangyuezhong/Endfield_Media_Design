@@ -141,9 +141,19 @@ app.get('/api/themes/:id/export', (req, res) => {
     res.status(404).json({ error: 'export_failed', message: error.message });
   }
 });
+app.get('/api/themes/:id/editor', (req, res) => {
+  try {
+    const source = themeStore.editorSource(req.params.id);
+    if (!source) return res.status(404).json({ error: 'theme_not_found', message: '主题不存在' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...source });
+  } catch (error) {
+    res.status(400).json({ error: 'theme_editor_source_failed', message: error.message });
+  }
+});
 app.disable('x-powered-by');
 app.set('trust proxy', true);
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '32mb' }));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
@@ -317,6 +327,14 @@ app.post('/api/themes/navigation/reset', (req, res) => {
     res.json({ ok: true, active: activeId, navigation, custom: false });
   } catch (error) {
     res.status(400).json({ error: 'theme_navigation_reset_failed', message: error.message });
+  }
+});
+app.post('/api/themes/editor', async (req, res) => {
+  try {
+    const theme = await themeStore.saveEditor(req.body || {});
+    res.json({ ok: true, theme, active: themeStore.activeId() });
+  } catch (error) {
+    res.status(400).json({ error: 'theme_editor_save_failed', message: error.message });
   }
 });
 app.post('/api/themes/:id/activate', (req, res) => {

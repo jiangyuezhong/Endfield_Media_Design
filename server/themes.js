@@ -26,6 +26,26 @@ const MAX_SINGLE = 64 * 1024 * 1024;
 const MAX_CSS_BYTES = 600 * 1024;
 const MAX_JS_BYTES = 600 * 1024;
 const MAX_INLINE_BYTES = 200 * 1024;
+const MAX_EDITOR_ASSET = 20 * 1024 * 1024;
+const EDITOR_IMAGE_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'image/avif': '.avif' };
+const EDITOR_FONT_EXT = { 'font/woff2': '.woff2', 'font/woff': '.woff', 'font/ttf': '.ttf', 'font/otf': '.otf', 'application/font-woff2': '.woff2', 'application/octet-stream': '.woff2' };
+
+function decodeEditorDataUrl(value) {
+  const text = String(value || '');
+  const match = /^data:([a-z0-9.+/-]+);base64,([\s\S]+)$/i.exec(text);
+  if (!match) return null;
+  const mime = match[1].toLowerCase();
+  let buffer;
+  try {
+    buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+  } catch {
+    return null;
+  }
+  if (!buffer.length || buffer.length > MAX_EDITOR_ASSET) throw new Error('编辑器素材超过 20MB 上限');
+  const ext = EDITOR_IMAGE_EXT[mime] || EDITOR_FONT_EXT[mime] || '';
+  if (!ext) throw new Error(`不支持的素材类型：${mime}`);
+  return { mime, ext, buffer };
+}
 
 const str = (value, max = 200) => String(value ?? '').slice(0, max);
 const num = (value, min, max, fallback) => {
@@ -358,6 +378,128 @@ export class ThemeStore {
       this._writeNavigationOverrides(overrides);
     }
     return this.navigationFor(id);
+  }
+
+  /** Editable source for the visual theme editor. */
+  editorSource(id) {
+    if (!ID_RE.test(String(id || ''))) return null;
+    const theme = this.publicTheme(id);
+    if (!theme) return null;
+    const read = (rel) => {
+      try {
+        return fs.readFileSync(path.join(this.dir, id, rel), 'utf8');
+      } catch {
+        return '';
+      }
+    };
+    const cssText = [theme.customCss || '', ...(theme.css || []).filter((rel) => !rel.startsWith('/') && !/^https?:/i.test(rel)).map(read)].filter(Boolean).join('\n\n');
+    const jsText = [theme.customJs || '', ...(theme.js || []).filter((rel) => !rel.startsWith('/') && !/^https?:/i.test(rel)).map(read)].filter(Boolean).join('\n\n');
+    return { theme, cssText, jsText };
+  }
+
+  /**
+   * Save the visual editor payload.  Existing files (fonts/background) stay in
+   * place when a theme is edited; optional data-URL uploads are written as new
+   * assets.  CSS/JS are flattened into theme.css / theme.js so relative theme
+   * asset URLs keep working.
+   */
+  async saveEditor(payload) {
+    const rawId = String(payload && payload.id || '').trim().toLowerCase();
+    if (!ID_RE.test(rawId)) throw new Error('主题 id 不合法（小写字母/数字/-/_，最长 40）');
+    const target = path.join(this.dir, rawId);
+    const exists = fs.existsSync(target);
+    const baseId = String(payload && payload.baseId || '').trim().toLowerCase();
+    const baseDir = baseId && ID_RE.test(baseId) && fs.existsSync(path.join(this.dir, baseId, 'theme.json')) ? path.join(this.dir, baseId) : null;
+    const sourceDir = baseDir || (exists ? target : null);
+    const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const temp = path.join(this.dir, `.tmp-editor-${rawId}-${stamp}`);
+    const cleanup = () => fs.rmSync(temp, { recursive: true, force: true });
+    try {
+      await fsp.mkdir(temp, { recursive: true });
+      if (sourceDir) await fsp.cp(sourceDir, temp, { recursive: true });
+      const theme = payload && payload.theme && typeof payload.theme === 'object' ? JSON.parse(JSON.stringify(payload.theme)) : {};
+      theme.id = rawId;
+      theme.format = 1;
+      theme.background = theme.background && typeof theme.background === 'object' ? theme.background : {};
+      const assets = payload && payload.assets && typeof payload.assets === 'object' ? payload.assets : {};
+      const writeAsset = async (dataUrl, dir, prefix) => {
+        const decoded = decodeEditorDataUrl(dataUrl);
+        if (!decoded) throw new Error('素材数据格式不正确（需要 base64 data URL）');
+        const filename = `${prefix}-${stamp}${decoded.ext}`;
+        await fsp.mkdir(path.join(temp, dir), { recursive: true });
+        await fsp.writeFile(path.join(temp, dir, filename), decoded.buffer);
+        return `${dir}/${filename}`;
+      };
+      if (assets.background) {
+        const rel = await writeAsset(assets.background, 'assets', 'editor-bg');
+        if (!EDITOR_IMAGE_EXT[decodeEditorDataUrl(assets.background).mime]) throw new Error('背景只支持图片素材');
+        theme.background.image = rel;
+      }
+      if (assets.preview) {
+        const rel = await writeAsset(assets.preview, 'assets', 'editor-cover');
+        if (!EDITOR_IMAGE_EXT[decodeEditorDataUrl(assets.preview).mime]) throw new Error('预览图只支持图片素材');
+        theme.preview = rel;
+      }
+      if (assets.font) {
+        const decoded = decodeEditorDataUrl(assets.font.dataUrl || assets.font.data);
+        if (!decoded) throw new Error('字体数据格式不正确');
+        if (!EDITOR_FONT_EXT[decoded.mime]) throw new Error('字体只支持 woff2 / woff / ttf / otf');
+        const family = str(assets.font.family || 'Custom Font', 48).trim();
+        if (!family || !FONT_RE.test(family)) throw new Error('字体名称不合法');
+        await fsp.mkdir(path.join(temp, 'fonts'), { recursive: true });
+        const rel = `fonts/editor-font-${stamp}${decoded.ext}`;
+        await fsp.writeFile(path.join(temp, rel), decoded.buffer);
+        theme.fonts = Array.isArray(theme.fonts) ? theme.fonts : [];
+        theme.fonts.push({ family, src: rel, weight: str(assets.font.weight || '400', 20) || '400', style: 'normal', display: 'swap' });
+      }
+      const cssText = typeof payload.cssText === 'string' ? payload.cssText : '';
+      const jsText = typeof payload.jsText === 'string' ? payload.jsText : '';
+      if (Buffer.byteLength(cssText, 'utf8') > MAX_CSS_BYTES) throw new Error('自定义 CSS 超过 600KB 上限');
+      if (Buffer.byteLength(jsText, 'utf8') > MAX_JS_BYTES) throw new Error('自定义 JS 超过 600KB 上限');
+      theme.customCss = '';
+      theme.customJs = '';
+      if (cssText.trim()) {
+        await fsp.writeFile(path.join(temp, 'theme.css'), cssText, 'utf8');
+        theme.css = ['theme.css'];
+      } else {
+        theme.css = [];
+      }
+      if (jsText.trim()) {
+        await fsp.writeFile(path.join(temp, 'theme.js'), jsText, 'utf8');
+        theme.js = ['theme.js'];
+      } else {
+        theme.js = [];
+      }
+      const manifest = normalizeManifest(theme, rawId);
+      const mustExist = (rel, label) => {
+        if (!rel || rel.startsWith('/') || /^(https?:)?\/\//i.test(rel) || rel.startsWith('data:')) return;
+        if (!fs.existsSync(path.join(temp, rel))) throw new Error(`${label}文件不存在：${rel}`);
+      };
+      manifest.fonts.forEach((font) => mustExist(font.src, '字体'));
+      mustExist(manifest.preview, '预览图');
+      mustExist(manifest.background.image, '背景图');
+      mustExist(manifest.background.video, '背景视频');
+      await fsp.writeFile(path.join(temp, 'theme.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+      const backup = path.join(this.dir, `.old-editor-${rawId}-${stamp}`);
+      if (exists) await fsp.rename(target, backup);
+      try {
+        await fsp.rename(temp, target);
+      } catch (error) {
+        if (fs.existsSync(backup)) await fsp.rename(backup, target).catch(() => {});
+        throw error;
+      }
+      if (fs.existsSync(backup)) fs.rmSync(backup, { recursive: true, force: true });
+      const overrides = this._readNavigationOverrides();
+      if (Object.prototype.hasOwnProperty.call(overrides, rawId)) {
+        delete overrides[rawId];
+        this._writeNavigationOverrides(overrides);
+      }
+      if (payload.activate) this.setActive(rawId);
+      return this.publicTheme(rawId);
+    } catch (error) {
+      cleanup();
+      throw error;
+    }
   }
 
   _readRaw(id) {

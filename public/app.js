@@ -509,6 +509,10 @@ async function route({ fromHistory = false, keepScroll = false } = {}) {
   if (state.midiStop) { try { state.midiStop(); } catch {} state.midiStop = null; }
   const token = ++state.routeToken;
   const path = location.pathname.replace(/\/+$/, '') || '/';
+  if (path !== '/themes/editor' && themeEditorCleanup) {
+    try { themeEditorCleanup(); } catch {}
+    themeEditorCleanup = null;
+  }
   setNav(path);
   try { window.EFMDTheme?.emit?.('route', { path, fromHistory }); } catch {}
   if (!keepScroll && !fromHistory) window.scrollTo({ top: 0, behavior: 'auto' });
@@ -543,6 +547,11 @@ async function route({ fromHistory = false, keepScroll = false } = {}) {
     if (path === '/connect') {
       setTitle('连接');
       await renderConnectPage();
+      return;
+    }
+    if (path === '/themes/editor') {
+      setTitle('主题编辑器');
+      await renderThemeEditorPage();
       return;
     }
     if (path === '/themes') {
@@ -3046,6 +3055,7 @@ function themeCard(item, { sample = false } = {}) {
   const actions = sample
     ? `<button class="ef-btn" type="button" data-theme-sample="${esc(item.file)}">${item.installed ? '重新导入并启用' : '导入并启用'}</button>`
     : `<button class="ef-btn${item.active ? ' ghost' : ''}" type="button" data-theme-activate="${esc(item.id)}" ${item.active ? 'disabled' : ''}>${item.active ? '使用中' : '启用'}</button>
+       <a class="ef-btn ghost" href="/themes/editor?id=${encodeURIComponent(item.id)}" data-link>编辑</a>
        <a class="ef-btn ghost" href="/api/themes/${encodeURIComponent(item.id)}/export" download="${esc(item.id)}.efmdtheme">导出</a>
        <button class="ef-btn ghost danger" type="button" data-theme-delete="${esc(item.id)}">删除</button>`;
   return `<article class="theme-card${item.active ? ' is-active' : ''}${sample ? ' is-sample' : ''}" data-theme-id="${esc(item.id || '')}">
@@ -3079,6 +3089,9 @@ async function renderThemesPage() {
         <div><strong>${data.themes.length}</strong><span>已安装</span></div>
         <div><strong>${data.samples?.length || 0}</strong><span>示例</span></div>
         <div><strong>${active ? esc(active.name) : '默认'}</strong><span>当前主题</span></div>
+      </div>
+      <div class="themes-hero-tools">
+        <a class="ef-btn go" href="/themes/editor" data-link>打开主题编辑器</a>
       </div>
     </header>
 
@@ -3335,6 +3348,753 @@ function wireThemesPage(active, canWrite) {
     });
   }
   void active;
+}
+
+/* ------------------------------------------------------------------ *
+ * Theme editor
+ * ------------------------------------------------------------------ */
+
+const TE_LIGHT_TOKENS = [
+  '--ef-paper', '--ef-panel', '--ef-chip', '--ef-ink', '--ef-ink-2', '--ef-rule',
+  '--ef-signal', '--ef-on-signal', '--ef-tri-a', '--ef-tri-b', '--ef-tri-c',
+  '--ef-tag-bg', '--ef-tag-fg',
+];
+const TE_DARK_TOKENS = [
+  '--ef-paper', '--ef-panel', '--ef-chip', '--ef-ink', '--ef-ink-2', '--ef-rule',
+  '--ef-signal', '--ef-on-signal', '--ef-tri-a', '--ef-tri-b', '--ef-tri-c',
+];
+let themeEditorCleanup = null;
+
+function teClone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function teDefaultNavEntries() {
+  const fill = (entry) => {
+    const meta = NAV_META[entry.id] || {};
+    const out = { id: entry.id, label: entry.label || meta.label || entry.id, small: entry.small || meta.small || '', visible: entry.visible !== false };
+    if (Array.isArray(entry.children)) out.children = entry.children.map(fill);
+    return out;
+  };
+  return DEFAULT_NAV_ENTRIES.map(fill);
+}
+
+function teBlankTheme() {
+  return {
+    id: 'my-theme',
+    name: '我的主题',
+    author: '',
+    version: '1.0.0',
+    description: '',
+    mode: 'light',
+    tokens: {
+      '--ef-paper': '#f3f1ea', '--ef-panel': '#fffefa', '--ef-chip': '#e7e3d8',
+      '--ef-ink': '#161616', '--ef-ink-2': '#5c5c5c', '--ef-rule': '#dcd8cc',
+      '--ef-signal': '#ffb31f', '--ef-on-signal': '#161616',
+      '--ef-tri-a': '#ff00f0', '--ef-tri-b': '#ffb31f', '--ef-tri-c': '#00ffa2',
+      '--ef-tag-bg': '#161616', '--ef-tag-fg': '#fffefa',
+    },
+    darkTokens: {
+      '--ef-paper': '#1b1a17', '--ef-panel': '#24221e', '--ef-chip': '#302c26',
+      '--ef-ink': '#f1eee4', '--ef-ink-2': '#b8b2a4', '--ef-rule': '#3c372f',
+      '--ef-signal': '#ffc24a', '--ef-on-signal': '#17130a',
+      '--ef-tri-a': '#f0a8d0', '--ef-tri-b': '#ffc24a', '--ef-tri-c': '#8fc7f2',
+    },
+    fonts: [],
+    background: { image: '', video: '', color: '#f3f1ea', overlay: '', blur: 0, brightness: 1, opacity: 1, fixed: true, position: 'center', size: 'cover' },
+    layout: { nav: 'top', player: 'dock', card: 'cut', lyrics: 'classic', glass: 0.72, radius: 14, pageWidth: 1440, navWidth: 216, panelAlpha: 0.78 },
+    lyrics: { align: 'left', size: 1, lineHeight: 1.55, blur: false, glow: false, highlight: 'auto' },
+    audio: { visualizer: 'bars', cover: 'square', height: 84 },
+    video: { radius: 12, glow: false, ambient: false },
+    navigation: { entries: teDefaultNavEntries() },
+    preview: '',
+  };
+}
+
+function teGetPath(object, path) {
+  return String(path || '').split('.').reduce((current, key) => (current == null ? undefined : current[key]), object);
+}
+
+function teSetPath(object, path, value) {
+  const parts = String(path || '').split('.');
+  let current = object;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!current[parts[i]] || typeof current[parts[i]] !== 'object') current[parts[i]] = {};
+    current = current[parts[i]];
+  }
+  current[parts[parts.length - 1]] = value;
+}
+
+function teReadDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('文件读取失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function renderThemeEditorPage() {
+  if (themeEditorCleanup) {
+    try { themeEditorCleanup(); } catch {}
+    themeEditorCleanup = null;
+  }
+  const params = new URLSearchParams(location.search);
+  const requestedId = params.get('id') || '';
+  let source = null;
+  if (requestedId) {
+    try {
+      source = await api(`/api/themes/${encodeURIComponent(requestedId)}/editor`);
+    } catch (error) {
+      toast(error.message || '主题不存在，已改为新建主题。');
+    }
+  }
+  let themeList = [];
+  try { themeList = (await api('/api/themes')).themes || []; } catch {}
+  const sourceTheme = source && source.theme ? source.theme : null;
+  const state = {
+    baseId: sourceTheme ? sourceTheme.id : null,
+    theme: sourceTheme ? teClone(sourceTheme) : teBlankTheme(),
+    cssText: source ? source.cssText || '' : '',
+    jsText: source ? source.jsText || '' : '',
+    bgUrl: sourceTheme && sourceTheme.background ? sourceTheme.background.imageUrl || '' : '',
+    coverUrl: sourceTheme ? sourceTheme.previewUrl || '' : '',
+    fontUrls: Object.fromEntries(((sourceTheme && sourceTheme.fonts) || []).filter((font) => font.url).map((font) => [font.src, font.url])),
+    pending: { background: null, preview: null },
+    pendingFont: null,
+    device: 'desktop',
+    view: 'home',
+    dark: Boolean(sourceTheme && sourceTheme.mode === 'dark'),
+    dirty: false,
+    previewTimer: null,
+  };
+  if (!state.theme.layout) state.theme.layout = teBlankTheme().layout;
+  if (!state.theme.layout.lyrics) state.theme.layout.lyrics = (state.theme.lyrics && state.theme.lyrics.style) || 'classic';
+  if (!state.theme.tokens) state.theme.tokens = {};
+  if (!state.theme.darkTokens) state.theme.darkTokens = {};
+  if (!state.theme.navigation || !Array.isArray(state.theme.navigation.entries)) state.theme.navigation = { entries: teDefaultNavEntries() };
+  if (!Array.isArray(state.theme.fonts)) state.theme.fonts = [];
+  if (!state.theme.background) state.theme.background = teBlankTheme().background;
+  if (!state.theme.lyrics) state.theme.lyrics = teBlankTheme().lyrics;
+  if (!state.theme.audio) state.theme.audio = teBlankTheme().audio;
+  if (!state.theme.video) state.theme.video = teBlankTheme().video;
+
+  const get = (path) => teGetPath(state.theme, path);
+  const field = (label, path, { type = 'text', kind = 'string', min, max, step, hint = '' } = {}) => {
+    const value = get(path);
+    const attrs = [
+      `type="${type}"`, `data-te-path="${esc(path)}"`, kind !== 'string' ? `data-te-kind="${kind}"` : '',
+      min != null ? `min="${min}"` : '', max != null ? `max="${max}"` : '', step != null ? `step="${step}"` : '',
+    ].filter(Boolean).join(' ');
+    return `<label class="te-field"><span>${esc(label)}${hint ? ` <small>${esc(hint)}</small>` : ''}</span><input ${attrs} value="${esc(value ?? '')}" spellcheck="false" /></label>`;
+  };
+  const textarea = (label, path, rows = 3) => `<label class="te-field te-span-2"><span>${esc(label)}</span><textarea data-te-path="${esc(path)}" rows="${rows}" spellcheck="false">${esc(get(path) ?? '')}</textarea></label>`;
+  const selectField = (label, path, options) => {
+    const value = String(get(path) ?? '');
+    return `<label class="te-field"><span>${esc(label)}</span><select data-te-path="${esc(path)}">${options.map(([val, text]) => `<option value="${esc(val)}"${val === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  };
+  const checkField = (label, path) => `<label class="te-check"><input type="checkbox" data-te-path="${esc(path)}" ${get(path) ? 'checked' : ''} /><span>${esc(label)}</span></label>`;
+  const rangeField = (label, path, min, max, step) => {
+    const value = Number(get(path));
+    return `<label class="te-field te-range"><span>${esc(label)} <output data-te-out="${esc(path)}">${Number.isFinite(value) ? value : ''}</output></span><input type="range" data-te-path="${esc(path)}" data-te-kind="number" min="${min}" max="${max}" step="${step}" value="${Number.isFinite(value) ? value : min}" /></label>`;
+  };
+  const tokenRows = (tokens, keys, prefix) => keys.map((key) => {
+    const path = `${prefix}.${key}`;
+    const value = tokens[key] ?? '';
+    const hex = /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000';
+    return `<div class="te-token"><code>${esc(key)}</code><input type="color" data-te-color="${esc(path)}" value="${hex}" aria-label="${esc(key)} 颜色" /><input type="text" data-te-path="${esc(path)}" value="${esc(value)}" spellcheck="false" /></div>`;
+  }).join('');
+  const thumb = (url, label) => url
+    ? `<img src="${esc(url)}" alt="${esc(label)}" />`
+    : `<span>＋</span>`;
+  const buildForm = () => `
+    <details class="te-section" open>
+      <summary>基础 <small>Basic</small></summary>
+      <div class="te-grid">
+        ${field('主题 ID', 'id', { hint: '小写字母 / 数字 / - / _' })}
+        ${field('名称', 'name')}
+        ${field('作者', 'author')}
+        ${field('版本', 'version')}
+        ${textarea('描述', 'description', 2)}
+        ${selectField('默认模式', 'mode', [['light', '浅色'], ['dark', '深色']])}
+      </div>
+      <p class="te-hint">保存为副本时会把 CSS / JS 里的 <code>data-ef-theme="旧ID"</code> 选择器改写为新 ID；直接改 ID 时右侧预览会暂时失去旧主题的自定义 CSS。</p>
+    </details>
+    <details class="te-section" open>
+      <summary>配色 <small>Palette</small></summary>
+      <div class="te-subhead">浅色 tokens</div>
+      <div class="te-tokens">${tokenRows(state.theme.tokens, TE_LIGHT_TOKENS, 'tokens')}</div>
+      <div class="te-subhead">深色 tokens</div>
+      <div class="te-tokens">${tokenRows(state.theme.darkTokens, TE_DARK_TOKENS, 'darkTokens')}</div>
+      <p class="te-hint">颜色输入框同步文字值；别名 / 渐变可继续在自定义 CSS 里写。主题色也能被 <code>EFMDTheme.colors()</code> 读取。</p>
+    </details>
+    <details class="te-section">
+      <summary>背景与封面 <small>Background</small></summary>
+      <div class="te-asset-row">
+        <div class="te-thumb te-thumb-bg">${thumb(state.pending.background || state.bgUrl, '背景预览')}</div>
+        <div class="te-asset-copy">
+          <b>背景图</b>
+          <p class="te-hint">${state.pending.background ? '新图片待保存' : state.theme.background.image || '未设置背景图'}</p>
+          <div class="te-inline"><input type="file" id="te-bg-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif" /><button type="button" class="ef-btn small ghost" id="te-bg-clear">移除</button></div>
+        </div>
+      </div>
+      <div class="te-asset-row">
+        <div class="te-thumb te-thumb-cover">${thumb(state.pending.preview || state.coverUrl, '封面预览')}</div>
+        <div class="te-asset-copy">
+          <b>卡片预览图</b>
+          <p class="te-hint">${state.pending.preview ? '新封面待保存' : state.theme.preview || '未设置预览图'}</p>
+          <div class="te-inline"><input type="file" id="te-cover-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif" /><button type="button" class="ef-btn small ghost" id="te-cover-clear">移除</button></div>
+        </div>
+      </div>
+      <div class="te-grid">
+        ${field('背景色', 'background.color')}
+        ${selectField('尺寸', 'background.size', [['cover', 'cover'], ['contain', 'contain'], ['auto', 'auto']])}
+        ${field('位置', 'background.position', { hint: '如 center 24%' })}
+        ${checkField('固定背景（fixed）', 'background.fixed')}
+        ${textarea('遮罩 / 渐变 overlay', 'background.overlay', 2)}
+        ${rangeField('模糊 blur', 'background.blur', 0, 40, 0.5)}
+        ${rangeField('亮度 brightness', 'background.brightness', 0.2, 2, 0.02)}
+        ${rangeField('不透明度 opacity', 'background.opacity', 0, 1, 0.02)}
+      </div>
+    </details>
+    <details class="te-section">
+      <summary>字体与字体栈 <small>Typography</small></summary>
+      <div class="te-grid">
+        ${field('界面字体 --ef-font-ui', 'tokens.--ef-font-ui')}
+        ${field('正文字体 --ef-font-text', 'tokens.--ef-font-text')}
+        ${field('等宽字体 --ef-font-mono', 'tokens.--ef-font-mono')}
+      </div>
+      <div class="te-font-list">${(state.theme.fonts || []).map((font, index) => `<div class="te-font-row"><b>${esc(font.family)}</b><code>${esc(font.src)}</code><button type="button" class="ef-btn small ghost" data-te-remove-font="${index}">移除</button></div>`).join('') || '<p class="te-hint">还没有包内字体。</p>'}</div>
+      ${state.pendingFont ? `<div class="te-font-row is-pending"><b>${esc(state.pendingFont.family)}</b><code>${esc(state.pendingFont.fileName)} · 待保存</code></div>` : ''}
+      <div class="te-font-add">
+        <div class="te-inline"><input id="te-font-file" type="file" accept=".woff2,.woff,.ttf,.otf,font/*" /></div>
+        <div class="te-grid">
+          <label class="te-field"><span>字体家族名</span><input id="te-font-family" type="text" value="${esc((state.pendingFont && state.pendingFont.family) || 'Custom Font')}" /></label>
+          <label class="te-field"><span>字重</span><input id="te-font-weight" type="text" value="${esc((state.pendingFont && state.pendingFont.weight) || '400 700')}" /></label>
+          <label class="te-check te-span-2"><input id="te-font-apply" type="checkbox" checked /><span>上传后自动设为界面与正文字体（可再改上面的 tokens）</span></label>
+        </div>
+        <p class="te-hint">支持 woff2 / woff / ttf / otf，单个文件最大 20MB。字体名字不要在家族名里写引号。</p>
+      </div>
+    </details>
+    <details class="te-section" open>
+      <summary>布局与播放器 <small>Layout</small></summary>
+      <div class="te-grid">
+        ${selectField('导航位置', 'layout.nav', [['top', 'top 顶部'], ['left', 'left 左侧栏'], ['rail', 'rail 窄竖栏'], ['bottom', 'bottom 底部 Dock'], ['floating', 'floating 悬浮玻璃条']])}
+        ${selectField('播放器样式', 'layout.player', [['dock', 'dock 贴底'], ['glass', 'glass 玻璃'], ['floating', 'floating 悬浮'], ['minimal', 'minimal 极简']])}
+        ${selectField('卡片形状', 'layout.card', [['cut', 'cut 切角'], ['rounded', 'rounded 圆角'], ['flat', 'flat 平直']])}
+        ${rangeField('毛玻璃 glass', 'layout.glass', 0, 1, 0.02)}
+        ${rangeField('圆角 radius', 'layout.radius', 0, 36, 1)}
+        ${rangeField('面板不透明度', 'layout.panelAlpha', 0.3, 1, 0.02)}
+        ${field('页面最大宽度', 'layout.pageWidth', { type: 'number', kind: 'number', min: 960, max: 2200, step: 10 })}
+        ${field('侧栏宽度（桌面）', 'layout.navWidth', { type: 'number', kind: 'number', min: 76, max: 300, step: 2 })}
+      </div>
+    </details>
+    <details class="te-section">
+      <summary>歌词、音频与视频 <small>Lyrics / Media</small></summary>
+      <div class="te-grid">
+        ${selectField('歌词样式', 'layout.lyrics', [['classic', 'classic 经典'], ['cinema', 'cinema 电影感'], ['karaoke', 'karaoke 卡拉 OK'], ['poster', 'poster 海报'], ['minimal', 'minimal 极简']])}
+        ${selectField('歌词对齐', 'lyrics.align', [['left', '左对齐'], ['center', '居中']])}
+        ${rangeField('歌词字号倍率', 'lyrics.size', 0.8, 2.6, 0.01)}
+        ${rangeField('歌词行距', 'lyrics.lineHeight', 1.15, 2.4, 0.01)}
+        ${selectField('高亮方式', 'lyrics.highlight', [['auto', 'auto'], ['pill', 'pill'], ['underline', 'underline'], ['plain', 'plain']])}
+        ${checkField('歌词模糊 blur', 'lyrics.blur')}
+        ${checkField('歌词发光 glow', 'lyrics.glow')}
+        ${selectField('频谱样式', 'audio.visualizer', [['bars', 'bars 柱条'], ['wave', 'wave 波形'], ['none', 'none 关闭']])}
+        ${selectField('封面形状', 'audio.cover', [['square', 'square'], ['rounded', 'rounded'], ['circle', 'circle']])}
+        ${field('播放器高度', 'audio.height', { type: 'number', kind: 'number', min: 64, max: 140, step: 1 })}
+        ${rangeField('视频圆角', 'video.radius', 0, 32, 1)}
+        ${checkField('视频发光', 'video.glow')}
+        ${checkField('视频氛围 ambient', 'video.ambient')}
+      </div>
+    </details>
+    <details class="te-section">
+      <summary>侧边栏 / 手机底栏入口 <small>Navigation</small></summary>
+      <p class="te-hint">JSON 数组；带 <code>children</code> 的对象是分组。可用 id：home、search、files、terminal、connect、themes、plugins。</p>
+      <textarea id="te-nav-json" class="te-code" rows="13" spellcheck="false">${esc(JSON.stringify((state.theme.navigation && state.theme.navigation.entries) || [], null, 2))}</textarea>
+      <div class="te-inline"><span id="te-nav-status" class="te-hint" role="status"></span><button type="button" class="ef-btn small ghost" id="te-nav-reset">恢复默认入口</button></div>
+    </details>
+    <details class="te-section">
+      <summary>自定义 CSS / JS <small>Advanced</small></summary>
+      <label class="te-field te-span-2"><span>主题 CSS（保存为包内 theme.css）</span><textarea id="te-css" class="te-code" rows="12" spellcheck="false">${esc(state.cssText)}</textarea></label>
+      <label class="te-field te-span-2"><span>主题 JS（保存为包内 theme.js；静态预览不会执行脚本）</span><textarea id="te-js" class="te-code" rows="8" spellcheck="false">${esc(state.jsText)}</textarea></label>
+      <p class="te-hint">CSS 会实时应用到右侧预览；JS 拥有完整页面权限，只安装/运行可信来源的主题脚本。</p>
+    </details>`;
+
+  const installedOptions = themeList.map((theme) => `<option value="${esc(theme.id)}"${theme.id === state.baseId ? ' selected' : ''}>${esc(theme.name)} · ${esc(theme.id)}</option>`).join('');
+  app.innerHTML = `
+    <section class="theme-editor-page">
+      <header class="te-head">
+        <div>
+          <p class="ef-eyebrow slash">Theme Studio / 主题编辑器</p>
+          <h1>主题编辑器 <em>STUDIO</em></h1>
+          <p class="te-lede">逐项调整 tokens、背景、字体、布局、歌词与导航；右侧实时预览与站点共用同一套 CSS。保存后会生成或更新一个 <code>.efmdtheme</code> 主题包。</p>
+        </div>
+        <div class="te-head-actions">
+          <label class="te-field te-load"><span>载入已安装主题</span><select id="te-load-theme"><option value="">＋ 新建主题</option>${installedOptions}</select></label>
+          <a class="ef-btn ghost" href="/themes" data-link>← 返回主题页</a>
+        </div>
+      </header>
+      <div class="te-toolbar">
+        <span id="te-status" class="te-status" role="status">${state.baseId ? `正在编辑 ${esc(state.baseId)}` : '新建主题'}</span>
+        <span class="te-toolbar-spacer"></span>
+        <button type="button" class="ef-btn small ghost" id="te-new">新建</button>
+        <button type="button" class="ef-btn small" id="te-export">导出 .efmdtheme</button>
+        <button type="button" class="ef-btn small" id="te-save">仅保存</button>
+        <button type="button" class="ef-btn go" id="te-save-activate">保存并启用</button>
+      </div>
+      <div class="te-layout">
+        <form class="te-form" id="te-form" autocomplete="off">
+          <div id="te-form-fields">${buildForm()}</div>
+        </form>
+        <aside class="te-preview">
+          <div class="te-preview-bar">
+            <div class="te-seg" role="group" aria-label="预览设备">
+              <button type="button" data-te-device="desktop" class="active">桌面 1440</button>
+              <button type="button" data-te-device="mobile">手机 390</button>
+            </div>
+            <div class="te-seg" role="group" aria-label="预览页面">
+              <button type="button" data-te-view="home" class="active">首页</button>
+              <button type="button" data-te-view="player">播放器</button>
+              <button type="button" data-te-view="nowplaying">正在播放</button>
+            </div>
+            <label class="te-check te-dark-preview"><input type="checkbox" id="te-preview-dark" ${state.dark ? 'checked' : ''} /><span>夜间预览</span></label>
+            <button type="button" class="ef-btn small ghost" id="te-refresh">刷新预览</button>
+          </div>
+          <div class="te-frame-wrap" id="te-frame-wrap"><iframe id="te-frame" title="主题实时预览"></iframe></div>
+          <p class="te-hint te-preview-note">预览是使用同款 CSS 的静态页面：改配色、布局、歌词、背景会立即刷新；自定义 JS 保存启用后才会运行。</p>
+        </aside>
+      </div>
+    </section>`;
+  const form = document.getElementById('te-form');
+  const fieldsHost = document.getElementById('te-form-fields');
+  const statusEl = document.getElementById('te-status');
+  const setStatus = (text, kind = '') => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.dataset.kind = kind;
+  };
+  const syncOutputs = () => {
+    document.querySelectorAll('[data-te-out]').forEach((out) => {
+      const value = teGetPath(state.theme, out.dataset.teOut);
+      if (value != null) out.textContent = String(value);
+    });
+  };
+  const rebuildForm = () => {
+    if (fieldsHost) fieldsHost.innerHTML = buildForm();
+    syncOutputs();
+  };
+  const fontCssStack = (family) => `'${family.replace(/'/g, '')}', 'Saira Variable', 'MiSans', 'Microsoft YaHei', sans-serif`;
+  const applyPendingFontToTokens = () => {
+    if (!state.pendingFont) return;
+    const stack = fontCssStack(state.pendingFont.family);
+    state.theme.tokens['--ef-font-ui'] = stack;
+    state.theme.tokens['--ef-font-text'] = stack;
+  };
+  const markDirty = () => {
+    state.dirty = true;
+    setStatus(state.baseId ? `已修改 · ${state.baseId}` : '新建主题 · 未保存');
+  };
+
+  const drawPreviewViz = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    document.querySelectorAll('canvas.np-viz, canvas.p-viz').forEach((canvas) => {
+      const cssW = canvas.clientWidth || 600;
+      const cssH = canvas.clientHeight || 38;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cs = getComputedStyle(canvas);
+      const accent = cs.getPropertyValue('--ef-viz-accent').trim() || getComputedStyle(document.documentElement).getPropertyValue('--ef-signal').trim() || '#ffb31f';
+      const ink = cs.color || 'currentColor';
+      if (document.documentElement.dataset.efViz === 'wave') {
+        ctx.strokeStyle = canvas.classList.contains('p-viz') ? '#f4f4f2' : accent;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        for (let x = 0; x <= cssW; x += 3) {
+          const y = cssH / 2 + Math.sin(x / 17) * (cssH / 5) * (0.4 + 0.6 * Math.abs(Math.sin(x / 53)));
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else {
+        const bars = Math.max(24, Math.min(96, Math.round(cssW / 6)));
+        const barWidth = cssW / bars;
+        for (let i = 0; i < bars; i++) {
+          const h = Math.max(2, (cssH - 3) * (0.18 + 0.65 * Math.abs(Math.sin(i * 0.43 + 0.7) * Math.cos(i * 0.11))));
+          ctx.fillStyle = i % 8 === 0 ? accent : canvas.classList.contains('p-viz') ? '#f4f4f2' : ink;
+          ctx.globalAlpha = i % 8 === 0 ? 0.95 : canvas.classList.contains('p-viz') ? 0.5 : 0.66;
+          ctx.fillRect(i * barWidth, cssH - h, Math.max(1, barWidth - 1), h);
+        }
+      }
+      ctx.globalAlpha = 1;
+    });
+  };
+
+  const buildPreviewHtml = () => {
+    const theme = state.theme;
+    const layout = theme.layout || {};
+    const background = theme.background || {};
+    const previewId = /^[a-z0-9][a-z0-9_-]{0,39}$/.test(String(theme.id || '')) ? theme.id : 'editor-preview';
+    const idAttr = esc(previewId);
+    const bgUrl = state.pending.background || state.bgUrl || '';
+    const videoUrl = background.videoUrl || '';
+    const tokens = theme.tokens || {};
+    const darkTokens = theme.darkTokens || {};
+    const tokenDecl = (object) => Object.entries(object || {}).map(([key, value]) => `${key}:${value};`).join('');
+    const vars = [
+      '--theme-accent:var(--ef-signal)',
+      `--theme-page-max:${layout.pageWidth || 1440}px`,
+      `--theme-nav-w:${layout.navWidth || 216}px`,
+      `--theme-radius:${layout.radius ?? 14}px`,
+      `--theme-glass:${layout.glass ?? 0.72}`,
+      `--theme-panel-alpha:${Math.round((layout.panelAlpha ?? 0.78) * 100)}%`,
+      background.color ? `--theme-bg-color:${background.color}` : '',
+      bgUrl ? `--theme-bg-image:url("${String(bgUrl).replace(/"/g, '%22')}")` : '',
+      videoUrl ? `--theme-bg-video:url("${String(videoUrl).replace(/"/g, '%22')}")` : '',
+      background.overlay ? `--theme-bg-overlay:${background.overlay}` : '',
+      `--theme-bg-blur:${background.blur || 0}px`,
+      `--theme-bg-brightness:${background.brightness ?? 1}`,
+      `--theme-bg-opacity:${background.opacity ?? 1}`,
+      `--theme-bg-size:${background.size || 'cover'}`,
+      `--theme-bg-position:${background.position || 'center'}`,
+      `--theme-lyric-scale:${(theme.lyrics && theme.lyrics.size) ?? 1}`,
+      `--theme-lyric-leading:${(theme.lyrics && theme.lyrics.lineHeight) ?? 1.55}`,
+      `--theme-player-h:${(theme.audio && theme.audio.height) || 84}px`,
+      `--theme-video-radius:${(theme.video && theme.video.radius) ?? 12}px`,
+    ].filter(Boolean);
+    const fontFaces = (theme.fonts || []).map((font) => {
+      const url = state.fontUrls[font.src] || (state.baseId && font.src && !/^https?:|^\//i.test(font.src) ? `/theme-assets/${encodeURIComponent(state.baseId)}/${font.src}` : '');
+      if (!url) return '';
+      return `@font-face{font-family:'${String(font.family).replace(/'/g, '')}';src:url('${url}');font-weight:${font.weight || '400'};font-style:${font.style || 'normal'};font-display:swap;}`;
+    }).join('');
+    const pendingFontFace = state.pendingFont
+      ? `@font-face{font-family:'${String(state.pendingFont.family).replace(/'/g, '')}';src:url('${state.pendingFont.dataUrl}');font-weight:${state.pendingFont.weight || '400 700'};font-style:normal;font-display:swap;}`
+      : '';
+    const cssText = state.cssText.replace(/<\/style/gi, '<\\/style');
+    const navMain = ((theme.navigation && theme.navigation.entries) || []).map((entry) => navEntryMarkup(entry, false)).join('');
+    const navMobile = ((theme.navigation && theme.navigation.entries) || []).map((entry) => navEntryMarkup(entry, true)).join('');
+    const hero = `
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="ef-eyebrow slash">Local Media Archive / 2026</p>
+          <h1 class="ef-wordmark hero-wordmark" aria-label="ARCHIVE LOCAL"><span class="solid ef-in-drive">ARCHIVE</span><span class="hollow ef-in-drive" aria-hidden="true">LOCAL</span></h1>
+          <p class="hero-cn">本地媒资库</p>
+          <p class="hero-lede">这台机器上的图像与音乐，按文件夹归档。打开文件夹，按文件时间翻阅；不经过云端，也不上传任何内容。</p>
+          <ul class="ef-facts"><li><span class="ef-field">文件夹</span> 16</li><li><span class="ef-field">图像</span> 189</li><li><span class="ef-field">曲目</span> 17</li><li><span class="ef-field">视频</span> 3</li></ul>
+          <div class="ef-actions hero-actions"><a class="ef-btn go" href="#">浏览文件夹 <span class="sub">16</span></a><a class="ef-btn" href="#">搜索全部</a></div>
+        </div>
+        <div class="hero-visual">
+          <figure class="ef-frame hero-frame"><span class="hero-frame-no">No.03</span><div class="window"><img src="/assets/icon-512.png" alt="" /></div><figcaption class="ef-plate"><b>旧城夜行</b><span>2026.05 — 2026.06 · 3 张</span></figcaption></figure>
+          <div class="hero-latest"><div><p class="ef-eyebrow slash" style="margin:0 0 0.25rem">From the archive</p><a href="#">旧城夜行</a></div><p class="ef-field">2026.06.01 19:46<br />355 KB</p></div>
+        </div>
+      </section>
+      <section class="library-section" id="index">
+        <div class="index-head"><div><p class="ef-eyebrow slash">Index / Folders</p><h2>文件夹</h2></div><span class="ef-field">16 / 16</span></div>
+        <div class="folder-list">
+          <article class="folder-row"><span class="folder-no">01</span><div class="folder-previews"></div><div class="folder-title"><b>旧城夜行</b><small>2026.05 — 2026.06</small></div><div class="folder-count"><b>3</b><span>张</span></div><span class="folder-kind kind-images">图像</span><span class="folder-open">打开</span></article>
+          <article class="folder-row"><span class="folder-no">02</span><div class="folder-previews"></div><div class="folder-title"><b>观测站电台</b><small>3 首 · 2:37</small></div><div class="folder-count"><b>3</b><span>首</span></div><span class="folder-kind kind-audio">音频</span><span class="folder-open">打开</span></article>
+          <article class="folder-row"><span class="folder-no">03</span><div class="folder-previews"></div><div class="folder-title"><b>雨棚录音</b><small>2026.07</small></div><div class="folder-count"><b>2</b><span>首</span></div><span class="folder-kind kind-audio">音频</span><span class="folder-open">打开</span></article>
+        </div>
+      </section>`;
+    const header = `
+      <div class="ef-tri" aria-hidden="true"><i></i><i></i><i></i></div>
+      <header class="site-head">
+        <a class="brand" href="#"><span class="brand-seal" aria-hidden="true"><img src="/assets/icon-192.png" alt="" /></span><span class="brand-text">EFMD<small>LOCAL ARCHIVE / 本地媒资库</small></span></a>
+        <nav class="main-nav" aria-label="主导航">${navMain}</nav>
+        <div class="head-util"><span class="net-state"><i></i><span>内网在线</span></span><button class="theme-btn" type="button"><span class="theme-icon" aria-hidden="true"></span><span>${state.dark ? '日间' : '夜间'}</span></button></div>
+      </header>
+      <nav class="ef-tabbar mobile-tabbar" aria-label="主要导航">${navMobile}</nav>`;
+    const player = `
+      <div class="player is-playing" aria-label="音乐播放器">
+        <canvas class="p-viz" aria-hidden="true"></canvas>
+        <button class="player-art" type="button"><img id="player-art" src="/assets/icon-512.png" alt="" /></button>
+        <div class="player-meta"><p class="ef-eyebrow">Now playing</p><button class="player-title" type="button">无人值守</button><p class="player-artist">观测站</p></div>
+        <div class="player-main"><div class="player-buttons"><button class="pbtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button><button class="pbtn play" type="button"><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button class="pbtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div><div class="player-timeline"><time>0:01</time><input type="range" min="0" max="1000" value="86" aria-label="播放进度" /><time>0:47</time></div></div>
+        <div class="player-extra"><span class="player-quality">MP3</span><button class="pbtn text" type="button">词</button><button class="pbtn text" type="button" aria-pressed="true">谱</button><div class="player-vol"><button class="pbtn" type="button">♪</button><input id="p-vol" type="range" min="0" max="100" value="80" aria-label="音量" /></div><button class="pbtn" id="p-close" type="button">×</button></div>
+      </div>`;
+    const nowplaying = `
+      <dialog class="nowplaying" open aria-labelledby="np-heading">
+        <div class="np-shell">
+          <header class="np-head"><div><p class="ef-eyebrow slash">Now Playing / <span>观测站电台</span></p><h2 id="np-heading">正在播放</h2></div><a class="viewer-download" href="#">下载音频 ↓</a><button class="icon-close" type="button">×</button></header>
+          <div class="np-body">
+            <div class="np-left">
+              <div class="np-cover"><img id="np-art" src="/assets/icon-512.png" alt="" /></div>
+              <div class="np-meta"><p class="ef-eyebrow">TRACK 01 / 03</p><h3>无人值守</h3><p class="np-artist">观测站</p><ul class="ef-facts np-facts"><li>观测站电台</li><li>2026</li><li>0:47</li></ul>
+                <div class="media-notes np-notes"><label class="ef-eyebrow slash" for="np-note">Notes / 笔记</label><textarea id="np-note" rows="3">给这首歌写点笔记…</textarea><div class="media-notes-row np-notes-foot"><p class="ef-field">还没有笔记</p><button class="ef-btn small" type="button">保存笔记</button></div></div>
+              </div>
+            </div>
+            <div class="np-right">
+              <div class="np-viz-wrap"><div class="np-viz-tools"><span class="ef-eyebrow slash">Spectrum / 频谱</span><div class="viz-styles"><button class="active" type="button">柱条</button><button type="button">波形</button></div><span class="viz-sens">灵敏度 <input type="range" min="0.4" max="2.4" value="1" /> 1.0×</span></div><canvas class="np-viz" aria-hidden="true"></canvas></div>
+              <div class="np-lyrics-head"><span class="ef-eyebrow slash">Lyrics / 歌词</span><span class="ef-field">6 行</span></div>
+              <div class="np-lyrics" tabindex="0"><button class="lyric-line" type="button">无人值守 / 观测站</button><button class="lyric-line" type="button">交接本上写着天气正常</button><button class="lyric-line" aria-current="true" type="button">下一行是空白</button><button class="lyric-line" type="button">热水壶还亮着红灯</button><button class="lyric-line" type="button">窗外的天线转向北方</button><button class="lyric-line" type="button">（记录结束）</button></div>
+            </div>
+          </div>
+        </div>
+      </dialog>`;
+    const bodyClass = state.view === 'player' ? 'ef ef-contours player-on' : 'ef ef-contours';
+    const body = state.view === 'nowplaying' ? nowplaying : `${header}<main id="app">${hero}</main>${state.view === 'player' ? player : ''}`;
+    const html = `<!doctype html><html lang="zh-CN" data-ef-theme="${idAttr}" data-theme="${state.dark ? 'dark' : 'light'}" data-ef-nav="${esc(layout.nav || 'top')}" data-ef-player="${esc(layout.player || 'dock')}" data-ef-card="${esc(layout.card || 'cut')}" data-ef-lyrics="${esc(layout.lyrics || 'classic')}" data-ef-lyric-align="${esc((theme.lyrics && theme.lyrics.align) || 'left')}" data-ef-audio="${esc((theme.audio && theme.audio.cover) || 'square')}" data-ef-viz="${esc((theme.audio && theme.audio.visualizer) || 'bars')}" data-ef-video="${theme.video && theme.video.glow ? 'glow' : 'plain'}" data-ef-glass="${layout.glass > 0 ? '1' : '0'}" data-ef-effects="on"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><base href="${state.baseId ? `/theme-assets/${encodeURIComponent(state.baseId)}/` : '/'}" /><link rel="stylesheet" href="/assets/endfield.css" /><link rel="stylesheet" href="/styles.css" /><link rel="stylesheet" href="/theme.css" /><style id="te-live-theme">${fontFaces}${pendingFontFace}:root[data-ef-theme="${idAttr}"]{${tokenDecl(tokens)}}:root[data-ef-theme="${idAttr}"][data-theme="dark"]{${tokenDecl(darkTokens)}}:root[data-ef-theme="${idAttr}"]{${vars.join(';')}}</style><style id="te-live-custom-css">${cssText}</style></head><body class="${bodyClass}">${body}<script>window.addEventListener('load', function () { (${drawPreviewViz.toString()})(); });</script></body></html>`;
+    return html;
+  };
+
+  const frame = document.getElementById('te-frame');
+  const frameWrap = document.getElementById('te-frame-wrap');
+  const updatePreview = () => {
+    if (!frame) return;
+    frame.srcdoc = buildPreviewHtml();
+  };
+  const fitPreview = () => {
+    if (!frame || !frameWrap) return;
+    const base = state.device === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+    const available = frameWrap.clientWidth || 800;
+    const scale = Math.max(0.2, Math.min(1, available / base.width, (window.innerHeight * 0.82) / base.height));
+    frame.style.width = `${base.width}px`;
+    frame.style.height = `${base.height}px`;
+    frame.style.transform = `scale(${scale})`;
+    frameWrap.style.height = `${Math.round(base.height * scale)}px`;
+  };
+  const schedulePreview = () => {
+    clearTimeout(state.previewTimer);
+    state.previewTimer = setTimeout(() => { updatePreview(); fitPreview(); }, 160);
+  };
+  const syncPreviewControls = () => {
+    document.querySelectorAll('[data-te-device]').forEach((button) => button.classList.toggle('active', button.dataset.teDevice === state.device));
+    document.querySelectorAll('[data-te-view]').forEach((button) => button.classList.toggle('active', button.dataset.teView === state.view));
+    const darkBox = document.getElementById('te-preview-dark');
+    if (darkBox) darkBox.checked = state.dark;
+  };
+
+  form?.addEventListener('input', (event) => {
+    const target = event.target;
+    if (target.id === 'te-css') { state.cssText = target.value; markDirty(); schedulePreview(); return; }
+    if (target.id === 'te-js') { state.jsText = target.value; markDirty(); return; }
+    if (target.id === 'te-nav-json') {
+      const navStatus = document.getElementById('te-nav-status');
+      try {
+        const parsed = JSON.parse(target.value);
+        if (!Array.isArray(parsed)) throw new Error('需要 JSON 数组');
+        state.theme.navigation = { entries: parsed };
+        if (navStatus) { navStatus.textContent = '入口 JSON 已应用'; navStatus.dataset.kind = 'ok'; }
+        markDirty();
+        schedulePreview();
+      } catch (error) {
+        if (navStatus) { navStatus.textContent = error.message || 'JSON 无效'; navStatus.dataset.kind = 'err'; }
+      }
+      return;
+    }
+    if (target.id === 'te-font-family' || target.id === 'te-font-weight') {
+      if (state.pendingFont) {
+        if (target.id === 'te-font-family') state.pendingFont.family = target.value.trim() || 'Custom Font';
+        else state.pendingFont.weight = target.value.trim() || '400 700';
+        const apply = document.getElementById('te-font-apply');
+        if (apply && apply.checked) applyPendingFontToTokens();
+        markDirty(); schedulePreview();
+      }
+      return;
+    }
+    if (target.matches('[data-te-color]')) {
+      const path = target.dataset.teColor;
+      const value = target.value;
+      teSetPath(state.theme, path, value);
+      document.querySelectorAll('[data-te-path]').forEach((input) => {
+        if (input.dataset.tePath === path && input.type !== 'color') input.value = value;
+      });
+      markDirty(); schedulePreview(); return;
+    }
+    if (target.matches('[data-te-path]')) {
+      const path = target.dataset.tePath;
+      let value = target.type === 'checkbox' ? target.checked : target.value;
+      if (target.dataset.teKind === 'number') {
+        const numeric = Number(target.value);
+        if (!Number.isFinite(numeric)) return;
+        value = numeric;
+      }
+      teSetPath(state.theme, path, value);
+      if (target.matches('input[type="text"]')) {
+        document.querySelectorAll('[data-te-color]').forEach((input) => {
+          if (input.dataset.teColor === path && /^#[0-9a-f]{6}$/i.test(value)) input.value = value;
+        });
+      }
+      const out = document.querySelector(`[data-te-out="${path.replace(/["\\]/g, '\\$&')}"]`);
+      if (out) out.textContent = String(value);
+      markDirty(); schedulePreview();
+    }
+  });
+
+  form?.addEventListener('change', async (event) => {
+    const target = event.target;
+    if (target.id === 'te-bg-file') {
+      const file = target.files && target.files[0];
+      if (!file) return;
+      try {
+        state.pending.background = await teReadDataUrl(file);
+        state.theme.background.image = '';
+        state.bgUrl = '';
+        markDirty(); rebuildForm(); schedulePreview();
+      } catch (error) { toast(error.message || '背景读取失败'); }
+      target.value = '';
+      return;
+    }
+    if (target.id === 'te-cover-file') {
+      const file = target.files && target.files[0];
+      if (!file) return;
+      try {
+        state.pending.preview = await teReadDataUrl(file);
+        state.theme.preview = '';
+        state.coverUrl = '';
+        markDirty(); rebuildForm(); schedulePreview();
+      } catch (error) { toast(error.message || '封面读取失败'); }
+      target.value = '';
+      return;
+    }
+    if (target.id === 'te-font-file') {
+      const file = target.files && target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await teReadDataUrl(file);
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9 _.-]/g, '').trim() || 'Custom Font';
+        const familyInput = document.getElementById('te-font-family');
+        const weightInput = document.getElementById('te-font-weight');
+        const applyInput = document.getElementById('te-font-apply');
+        state.pendingFont = { dataUrl, fileName: file.name, family: (familyInput && familyInput.value.trim()) || cleanName, weight: (weightInput && weightInput.value.trim()) || '400 700' };
+        state.theme.fonts = state.theme.fonts || [];
+        if (applyInput && applyInput.checked) applyPendingFontToTokens();
+        markDirty(); rebuildForm(); schedulePreview();
+      } catch (error) { toast(error.message || '字体读取失败'); }
+      target.value = '';
+    }
+  });
+
+  form?.addEventListener('click', (event) => {
+    const removeFont = event.target.closest('[data-te-remove-font]');
+    if (removeFont) {
+      const index = Number(removeFont.dataset.teRemoveFont);
+      if (Number.isInteger(index)) {
+        state.theme.fonts.splice(index, 1);
+        markDirty(); rebuildForm(); schedulePreview();
+      }
+      return;
+    }
+    if (event.target.closest('#te-bg-clear')) {
+      state.pending.background = null; state.bgUrl = ''; state.theme.background.image = '';
+      markDirty(); rebuildForm(); schedulePreview();
+      return;
+    }
+    if (event.target.closest('#te-cover-clear')) {
+      state.pending.preview = null; state.coverUrl = ''; state.theme.preview = '';
+      markDirty(); rebuildForm(); schedulePreview();
+      return;
+    }
+    if (event.target.closest('#te-nav-reset')) {
+      state.theme.navigation = { entries: teDefaultNavEntries() };
+      markDirty(); rebuildForm(); schedulePreview();
+    }
+  });
+  form?.addEventListener('submit', (event) => event.preventDefault());
+
+  document.querySelectorAll('[data-te-device]').forEach((button) => button.addEventListener('click', () => {
+    state.device = button.dataset.teDevice;
+    syncPreviewControls(); updatePreview(); requestAnimationFrame(fitPreview);
+  }));
+  document.querySelectorAll('[data-te-view]').forEach((button) => button.addEventListener('click', () => {
+    state.view = button.dataset.teView;
+    syncPreviewControls(); updatePreview(); requestAnimationFrame(fitPreview);
+  }));
+  document.getElementById('te-preview-dark')?.addEventListener('change', (event) => {
+    state.dark = event.target.checked;
+    updatePreview(); fitPreview();
+  });
+  document.getElementById('te-refresh')?.addEventListener('click', () => { updatePreview(); fitPreview(); });
+  document.getElementById('te-load-theme')?.addEventListener('change', (event) => {
+    if (state.dirty && !confirm('当前修改尚未保存，切换会丢失，继续？')) { event.target.value = state.baseId || ''; return; }
+    const id = event.target.value;
+    navigateTo(id ? `/themes/editor?id=${encodeURIComponent(id)}` : '/themes/editor');
+  });
+  document.getElementById('te-new')?.addEventListener('click', () => {
+    if (state.dirty && !confirm('当前修改尚未保存，新建会丢失，继续？')) return;
+    navigateTo('/themes/editor');
+  });
+
+  const saveTheme = async (activate, exportAfter = false) => {
+    const id = String(state.theme.id || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(id)) { setStatus('主题 ID 不合法：需小写字母/数字/-/_，最长 40', 'err'); return null; }
+    if (!String(state.theme.name || '').trim()) { setStatus('请填写主题名称', 'err'); return null; }
+    if (id !== state.baseId) {
+      try {
+        const all = await api('/api/themes');
+        if ((all.themes || []).some((theme) => theme.id === id) && !confirm(`主题 ${id} 已存在，继续会覆盖它。继续？`)) return null;
+      } catch {}
+    }
+    const payloadTheme = {};
+    for (const key of ['name', 'author', 'version', 'description', 'mode', 'tokens', 'darkTokens', 'fonts', 'background', 'layout', 'lyrics', 'audio', 'video', 'navigation']) payloadTheme[key] = state.theme[key];
+    payloadTheme.preview = state.theme.preview || '';
+    let cssForSave = state.cssText;
+    let jsForSave = state.jsText;
+    if (state.baseId && id !== state.baseId) {
+      // Forking a theme: its stylesheets are usually scoped by data-ef-theme.
+      // Rewrite those id selectors so the copy actually applies.
+      const oldId = state.baseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`(data-ef-theme\\s*=\\s*['"])${oldId}(['"])`, 'g');
+      cssForSave = cssForSave.replace(re, `$1${id}$2`);
+      jsForSave = jsForSave.replace(re, `$1${id}$2`);
+    }
+    const payload = {
+      id,
+      baseId: state.baseId || undefined,
+      theme: payloadTheme,
+      cssText: cssForSave,
+      jsText: jsForSave,
+      assets: {},
+      activate: Boolean(activate),
+    };
+    if (state.pending.background) payload.assets.background = state.pending.background;
+    if (state.pending.preview) payload.assets.preview = state.pending.preview;
+    if (state.pendingFont) {
+      const familyInput = document.getElementById('te-font-family');
+      const weightInput = document.getElementById('te-font-weight');
+      state.pendingFont.family = (familyInput && familyInput.value.trim()) || state.pendingFont.family;
+      state.pendingFont.weight = (weightInput && weightInput.value.trim()) || state.pendingFont.weight;
+      payload.assets.font = { dataUrl: state.pendingFont.dataUrl, family: state.pendingFont.family, weight: state.pendingFont.weight };
+    }
+    setStatus('正在保存主题…');
+    const saveButtons = ['te-save', 'te-save-activate', 'te-export'].map((buttonId) => document.getElementById(buttonId)).filter(Boolean);
+    saveButtons.forEach((button) => { button.disabled = true; });
+    try {
+      const result = await api('/api/themes/editor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      state.dirty = false;
+      state.baseId = id;
+      setStatus('已保存，正在刷新…', 'ok');
+      toast(activate ? '主题已保存并启用' : '主题已保存');
+      if (exportAfter) {
+        window.location.href = `/api/themes/${encodeURIComponent(id)}/export`;
+        saveButtons.forEach((button) => { button.disabled = false; });
+        return result;
+      }
+      setTimeout(() => { location.href = `/themes/editor?id=${encodeURIComponent(id)}`; }, 220);
+      return result;
+    } catch (error) {
+      setStatus(error.message || '保存失败', 'err');
+      toast(error.message || '保存失败');
+      saveButtons.forEach((button) => { button.disabled = false; });
+      return null;
+    }
+  };
+  document.getElementById('te-save')?.addEventListener('click', () => saveTheme(false));
+  document.getElementById('te-save-activate')?.addEventListener('click', () => saveTheme(true));
+  document.getElementById('te-export')?.addEventListener('click', () => saveTheme(false, true));
+
+  const fitHandler = () => fitPreview();
+  window.addEventListener('resize', fitHandler);
+  themeEditorCleanup = () => {
+    clearTimeout(state.previewTimer);
+    window.removeEventListener('resize', fitHandler);
+  };
+  updatePreview();
+  syncPreviewControls();
+  requestAnimationFrame(fitPreview);
+  setStatus(state.baseId ? `正在编辑 ${state.baseId}` : '新建主题');
 }
 
 async function renderConnectPage() {

@@ -14,5 +14,13 @@
     "author": "EFMD Theme Lab · 用户图片",
     "description": "从用户提供的夏日海边插画取色：晴空蓝、浪花色、日光金与紫藤；海风玻璃卡片、左侧导航与圆角播放器。",
     "previewUrl": "/themes-samples/summer-tide.jpg"
+  },
+  {
+    "file": "orbital-link.efmdtheme",
+    "id": "orbital-link",
+    "name": "星环终端 · ORBITAL LINK",
+    "author": "EFMD Theme Lab",
+    "description": "极限示例主题：不是换色，而是把界面改成深空任务控制台。星轨 Canvas、扫描线 HUD、动态遥测、霓虹海报字与玻璃终端；可用来观察主题 CSS/JS 能做到的上限。",
+    "previewUrl": "/themes-samples/orbital-link.jpg"
   }
 ]

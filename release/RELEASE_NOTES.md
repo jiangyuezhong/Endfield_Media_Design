@@ -46,6 +46,7 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - 网页头部品牌图标改为与 Android 应用相同的 EFMD 字母应用图标（favicon / PWA 图标也统一）；主题圆角与光环装饰保留。
 - 稳定性：修复主题资源（`/theme-assets/...`）每次请求结束后继续调用 `next` 导致 `ERR_HTTP_HEADERS_SENT` 刷日志/崩溃的问题；端口占用时重试不再因 `server.address()` 为空而崩溃。
 - **主题编辑器**（`/themes/editor`）：左侧表单编辑 tokens / 深浅色 / 背景 / 图片与字体上传 / 布局 / 歌词 / 频谱 / 视频 / 标签导航 JSON / 自定义 CSS·JS；右侧使用站点同款 CSS 的静态实时预览，可切换桌面 1440 / 手机 390、首页 / 播放器 / 正在播放与夜间。支持仅保存、保存并启用、导出 `.efmdtheme`，修改 ID 保存为副本时自动改写 CSS/JS 的主题 ID 选择器。主题页新增「打开主题编辑器」与各主题「编辑」入口；新增 `GET /api/themes/:id/editor`、`POST /api/themes/editor`。
+- **极限示例主题 `orbital-link`（星环终端）**：深空控制台重排 + Canvas 星轨 / 流星、指针光晕、实时 HUD、`/api/library` 动态遥测、路由感知重绘、导航 rail 编号、卡拉 OK 歌词与波形容器。主题包约 0.1 MB，仅源码 / 示例包，不打包进 APK / Setup；主题能做到哪一步、哪些不能做见 `docs/THEME-LIMITS.md`。`scripts/build-theme.mjs` 也支持无预览图主题（不会再误把目录当 preview.jpg）。
 
 ## Assets
 

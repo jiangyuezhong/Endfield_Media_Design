@@ -5,7 +5,7 @@
 - 管理入口：导航「主题」(`/themes`)；导入 / 启用 / 导出 / 删除都在这里，或直接调用 API。
 - 当前主题通过 `/api/theme/boot.js` 在 `<head>` 里**同步**注入 CSS 变量、字体、样式表与 `data-ef-*` 属性，首屏不闪。
 - 安装位置：`<server root>/themes/<id>/`；激活状态：`themes/_active.json`。
-- 示例主题源码在 `themes-samples/`：`koharu-sky`（下江小春 · 天穹）与 `summer-tide`（晴夏 · 潮汐，用户提供的夏日插画）。`node scripts/build-theme.mjs <id>` 会生成 `public/themes-samples/<id>.efmdtheme`；仓库 / 开发服务器里可以在「主题」页一键导入，**APK 与 Windows 安装包不打包任何示例主题**，安装版需要手动导入下载的 `.efmdtheme`。
+- 示例主题源码在 `themes-samples/`：`koharu-sky`（下江小春 · 天穹）、`summer-tide`（晴夏 · 潮汐，用户提供的夏日插画）与 `orbital-link`（星环终端 · ORBITAL LINK，极限示例：主题 Canvas / HUD / 动态遥测）。`node scripts/build-theme.mjs <id>` 会生成 `public/themes-samples/<id>.efmdtheme`；仓库 / 开发服务器里可以在「主题」页一键导入，**APK 与 Windows 安装包不打包任何示例主题**，安装版需要手动导入下载的 `.efmdtheme`。极限能做到什么程度、哪些做不到，见 [`THEME-LIMITS.md`](THEME-LIMITS.md)。
 
 ## 1. 主题包结构
 
@@ -289,3 +289,4 @@ window.EFMDTheme.on('themechange', ({ colors }) => redrawWith(colors));
 - 安装样例：`summer-tide` 导入 / 启用 / 导出 / 删除；默认主题恢复与 `/?theme=default` 逃生入口。
 - 打包排除：`EFMD-Server.apk` 与 Windows 安装包内不存在 `themes-samples/`；示例只保留在仓库 / 单独的主题包里。
 - 主题编辑器：载入 `koharu-sky`、改 token 颜色实时刷新预览、切换 `layout.nav` / 首页·播放器·正在播放 / 桌面·手机；新建 `studio-test` 保存；上传背景图 / 封面 / `koharu-text.woff2` 字体并保存（manifest 记录字体与素材路径，真实站点字体 `loaded`、背景图生效）；修改 ID 保存副本时 CSS 中 `data-ef-theme='koharu-sky'` 改写为副本 ID。测试主题随后已删除，激活主题恢复 `koharu-sky`。
+- 极限示例 `orbital-link`：桌面 1440 / 手机 390 无横向溢出；Canvas 星轨（171 / 70 颗星）与 HUD 时钟、API 遥测条（16 文件夹 / 189 图片 / 17 曲目 / 3 视频）正常；正在播放的卡拉 OK 歌词 / 波形频谱 / 深色弹窗正常；主题页 7 张卡片 + 编辑器入口正常；关闭特效后 Canvas / HUD / 遥测条均不创建、动画与 backdrop-filter 为 none。主题包约 0.1 MB，仅源码 / 示例包，不进入 APK / Setup。

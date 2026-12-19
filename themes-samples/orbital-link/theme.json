@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "orbital-link",
+  "name": "星环终端 · ORBITAL LINK",
+  "author": "EFMD Theme Lab",
+  "version": "1.0.0",
+  "description": "极限示例主题：不是换色，而是把界面改成深空任务控制台。星轨 Canvas、扫描线 HUD、动态遥测、霓虹海报字与玻璃终端；可用来观察主题 CSS/JS 能做到的上限。",
+  "mode": "dark",
+  "preview": "assets/cover.jpg",
+  "tokens": {
+    "--ef-paper": "#050a12",
+    "--ef-panel": "#0a1421",
+    "--ef-chip": "#102033",
+    "--ef-ink": "#e6f8ff",
+    "--ef-ink-2": "#82abc0",
+    "--ef-rule": "#1c3c52",
+    "--ef-signal": "#36e6ff",
+    "--ef-on-signal": "#02151d",
+    "--ef-danger": "#ff5c7a",
+    "--ef-tri-a": "#36e6ff",
+    "--ef-tri-b": "#ffb84d",
+    "--ef-tri-c": "#ff4f9d",
+    "--ef-tag-bg": "#ffb84d",
+    "--ef-tag-fg": "#0a1421",
+    "--ef-mark": "rgba(54,230,255,.28)",
+    "--ef-contour": "rgba(120,220,255,.05)",
+    "--ef-font-ui": "'Saira Variable', 'MiSans', 'Microsoft YaHei', sans-serif",
+    "--ef-font-text": "'Saira Variable', 'MiSans', 'Microsoft YaHei', sans-serif",
+    "--ef-font-mono": "'Cascadia Code', 'JetBrains Mono', Consolas, monospace",
+    "--theme-accent-2": "#ff4f9d",
+    "--theme-halo": "#ffb84d"
+  },
+  "darkTokens": {
+    "--ef-paper": "#050a12",
+    "--ef-panel": "#0a1421",
+    "--ef-chip": "#102033",
+    "--ef-ink": "#e6f8ff",
+    "--ef-ink-2": "#82abc0",
+    "--ef-rule": "#1c3c52",
+    "--ef-signal": "#36e6ff",
+    "--ef-on-signal": "#02151d",
+    "--ef-tri-a": "#36e6ff",
+    "--ef-tri-b": "#ffb84d",
+    "--ef-tri-c": "#ff4f9d"
+  },
+  "background": {
+    "color": "#050a12",
+    "overlay": "radial-gradient(90% 72% at 80% 0%, rgba(54,230,255,.14) 0%, transparent 56%), radial-gradient(70% 62% at 0% 100%, rgba(255,79,157,.12) 0%, transparent 58%), linear-gradient(180deg, #050a12 0%, #06101d 100%)",
+    "blur": 0,
+    "brightness": 1,
+    "opacity": 1,
+    "fixed": true,
+    "position": "center",
+    "size": "cover"
+  },
+  "layout": {
+    "nav": "rail",
+    "player": "glass",
+    "card": "cut",
+    "glass": 0.55,
+    "radius": 8,
+    "pageWidth": 1500,
+    "navWidth": 96,
+    "panelAlpha": 0.68
+  },
+  "lyrics": {
+    "style": "karaoke",
+    "align": "center",
+    "size": 1.04,
+    "lineHeight": 1.62,
+    "blur": false,
+    "glow": true,
+    "highlight": "plain"
+  },
+  "audio": { "visualizer": "wave", "cover": "rounded", "height": 88 },
+  "video": { "radius": 8, "glow": true, "ambient": true },
+  "navigation": {
+    "entries": [
+      { "id": "home", "label": "总览", "small": "Overview" },
+      { "id": "search", "label": "检索", "small": "Search" },
+      { "id": "files", "label": "档案", "small": "Files" },
+      {
+        "id": "other",
+        "label": "系统",
+        "small": "System",
+        "children": [
+          { "id": "terminal", "label": "莱茵终端", "small": "Archive" },
+          { "id": "themes", "label": "主题换装", "small": "Themes" },
+          { "id": "connect", "label": "链路", "small": "Status" }
+        ]
+      },
+      { "id": "plugins", "label": "模块", "small": "Plugins" }
+    ]
+  },
+  "css": ["theme.css"],
+  "js": ["theme.js"]
+}

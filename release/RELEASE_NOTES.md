@@ -27,6 +27,13 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - 移动端适配：插件入口与字体对齐设计系统；堆栈在手机上可处理 12 张高分辨率星轨照片。
 - GeckoView 客户端（`dist/EFMD-Gecko.apk`，约 88 MB）：内置 Firefox 内核，供旧 WebView 设备使用。
 
+## 主题系统（v1.1.x）
+
+- 导航「主题」(/themes)：导入 / 启用 / 导出 / 删除 / 恢复默认 `.efmdtheme`（zip）主题包。
+- 主题包可替换配色 tokens（含暗色）、字体文件、背景（图/视频/遮罩/模糊）、导航位置（top/left/rail/bottom/floating）、歌词样式（classic/cinema/karaoke/poster/minimal）、播放器（dock/glass/floating/minimal）、频谱样式、视频样式、圆角/毛玻璃，并可携带自定义 CSS/JS。
+- 示例主题「下江小春 · 天穹」：`public/themes-samples/koharu-sky.efmdtheme`（源目录 `themes-samples/koharu-sky/`，`node scripts/build-theme.mjs koharu-sky` 重新打包）。
+- 新增 `window.EFMDTheme` API 与 `docs/THEMES.md`；插件通过 CSS 变量与 `EFMDTheme.colors()` 读取主题色。
+
 ## Assets
 
 - `EFMD-Archive.apk` — Android client, arm64 not required (WebView), debug-signed.

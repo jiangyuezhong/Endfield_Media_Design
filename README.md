@@ -608,6 +608,7 @@ APK 构建需要 JDK 17 与 Android SDK 35（build-tools 35、platform 35），�
 ## 接口与扩展
 
 - HTTP 接口文档：[`docs/API.md`](docs/API.md)，机器可读描述在 `/api/openapi.json`。
+- 主题系统：[`docs/THEMES.md`](docs/THEMES.md) — 导入 `.efmdtheme`，自定义配色/字体/背景/导航位置/歌词样式/播放器与视频外观/自定义 CSS·JS；示例主题「下江小春 · 天穹」在 `themes-samples/`，入口 `/themes` 或导航「主题」。
 - 扩展开法：[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)，把 `.mjs` 放进 `extensions/` 即可挂载到 `/api/ext/<id>`。
 - 插件安装 / 配置 / 导航入口：[`docs/PLUGINS.md`](docs/PLUGINS.md)，本机后台 `http://127.0.0.1:8788`。
 

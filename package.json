@@ -24,6 +24,7 @@
     "busboy": "^1.6.0",
     "exifr": "^7.1.3",
     "express": "^5.1.0",
+    "fflate": "^0.8.2",
     "image-size": "^2.2.0",
     "lamejs": "^1.2.1",
     "music-metadata": "^11.9.0",

@@ -669,3 +669,10 @@ Windows 服务窗口已关闭、端口被占用，或防火墙未放行。
 - 内置「网易云音乐」：搜索、试听（可停止）、下载到媒体库（ID3 + `.lrc`）；后台填 `MUSIC_U` 可用账号权限下载 VIP/高音质，见 `docs/NETEASE.md`。
 - 本机后台 `http://127.0.0.1:8788` → 「插件」：上传安装 `.mjs`、启用/停用、删除、以及按插件声明的字段编辑配置（写回 `config.json`，保存即生效）。
 - 开发说明见 `docs/PLUGINS.md`，模块 API 见 `docs/EXTENSIONS.md`。
+
+
+## 主题
+
+- 导航「主题」(`/themes`)：上传 / 拖入 `.efmdtheme`（zip）主题包，一键启用、导出、删除、恢复默认；内置示例「下江小春 · 天穹」。
+- 主题包可替换：配色 tokens（含暗色）、字体、背景（图/视频/遮罩/模糊）、导航位置（top/left/rail/bottom/floating）、歌词样式（classic/cinema/karaoke/poster/minimal）、播放器与频谱、视频样式、圆角与毛玻璃，以及自定义 CSS/JS。
+- 插件通过 CSS 变量与 `EFMDTheme.colors()` 读取主题色；格式与 API 见 `docs/THEMES.md`，示例源在 `themes-samples/koharu-sky/`，`node scripts/build-theme.mjs koharu-sky` 重新打包。

@@ -1,0 +1,581 @@
+/**
+ * Theme store: install / activate / serve `.efmdtheme` packages.
+ *
+ * A theme is a zip archive with `theme.json` at its root (or inside a single
+ * top-level folder) plus optional assets (fonts, background, css, js).
+ * Installed themes live in `<root>/themes/<id>/`; the active id is kept in
+ * `<root>/themes/_active.json`. Theme assets are public so the login page and
+ * every client can render the active theme before signing in.
+ */
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { unzipSync, zipSync } from 'fflate';
+
+const ID_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const FONT_RE = /^[A-Za-z0-9 _.-]{1,48}$/;
+const ALLOWED_EXT = new Set([
+  '.json', '.css', '.js', '.mjs',
+  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.avif',
+  '.woff2', '.woff', '.ttf', '.otf',
+  '.mp4', '.webm', '.txt', '.md',
+]);
+const MAX_FILES = 700;
+const MAX_TOTAL = 150 * 1024 * 1024;
+const MAX_SINGLE = 64 * 1024 * 1024;
+const MAX_CSS_BYTES = 600 * 1024;
+const MAX_JS_BYTES = 600 * 1024;
+const MAX_INLINE_BYTES = 200 * 1024;
+
+const str = (value, max = 200) => String(value ?? '').slice(0, max);
+const num = (value, min, max, fallback) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+};
+const bool = (value, fallback = false) => (typeof value === 'boolean' ? value : value === 'true' ? true : value === 'false' ? false : fallback);
+
+function sanitizeCssValue(value, max = 320) {
+  const text = str(value, max).replace(/[<>{}]/g, '').replace(/[\r\n]+/g, ' ').replace(/url\(\s*(['"]?)\s*javascript:/gi, 'url($1').trim();
+  return text;
+}
+
+function sanitizeTokens(input) {
+  const out = {};
+  if (!input || typeof input !== 'object') return out;
+  let count = 0;
+  for (const [rawKey, rawValue] of Object.entries(input)) {
+    if (count >= 240) break;
+    const key = String(rawKey).trim();
+    if (!/^--[a-z0-9-]{1,64}$/i.test(key)) continue;
+    if (rawValue == null) continue;
+    const value = sanitizeCssValue(rawValue);
+    if (!value) continue;
+    if (/expression\s*\(|javascript:/i.test(value)) continue;
+    out[key] = value;
+    count++;
+  }
+  return out;
+}
+
+function normalizeRel(value) {
+  const text = String(value || '').replace(/\\/g, '/').replace(/^\/+/, '').trim();
+  if (!text) return '';
+  if (text.includes('..') || text.includes('\0')) return '';
+  if (!/^[A-Za-z0-9 _.\-/().]+$/.test(text)) return '';
+  return text;
+}
+
+export function normalizeManifest(raw, fallbackId) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('theme.json 必须是对象');
+  let id = String(raw.id || fallbackId || '').trim().toLowerCase();
+  id = id.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  if (!ID_RE.test(id)) throw new Error('主题 id 不合法（需小写字母/数字/-/_，最长 40）');
+  const name = str(raw.name || id, 60) || id;
+  const manifest = {
+    format: 1,
+    id,
+    name,
+    author: str(raw.author, 60),
+    version: str(raw.version || '1.0.0', 24),
+    description: str(raw.description, 320),
+    mode: raw.mode === 'dark' ? 'dark' : 'light',
+    preview: normalizeRel(raw.preview),
+    tokens: sanitizeTokens(raw.tokens),
+    darkTokens: sanitizeTokens(raw.darkTokens),
+    fonts: [],
+    background: {},
+    layout: {},
+    lyrics: {},
+    audio: {},
+    video: {},
+    css: [],
+    js: [],
+    customCss: str(raw.customCss, MAX_INLINE_BYTES),
+    customJs: str(raw.customJs, MAX_INLINE_BYTES),
+  };
+
+  if (Array.isArray(raw.fonts)) {
+    for (const font of raw.fonts.slice(0, 24)) {
+      if (!font || typeof font !== 'object') continue;
+      const family = str(font.family, 48);
+      const src = normalizeRel(font.src);
+      if (!family || !FONT_RE.test(family) || !src) continue;
+      manifest.fonts.push({
+        family,
+        src,
+        weight: str(font.weight || '400', 20) || '400',
+        style: font.style === 'italic' ? 'italic' : 'normal',
+        display: font.display === 'block' ? 'block' : 'swap',
+      });
+    }
+  }
+
+  const bg = raw.background && typeof raw.background === 'object' ? raw.background : {};
+  manifest.background = {
+    image: normalizeRel(bg.image),
+    video: normalizeRel(bg.video),
+    color: bg.color ? sanitizeCssValue(bg.color, 60) : '',
+    overlay: bg.overlay ? sanitizeCssValue(bg.overlay, 400) : '',
+    blur: num(bg.blur, 0, 40, 0),
+    brightness: num(bg.brightness, 0.2, 2, 1),
+    opacity: num(bg.opacity, 0, 1, 1),
+    fixed: bool(bg.fixed, true),
+    position: /^[a-z0-9 %.-]{1,40}$/i.test(String(bg.position || '')) ? String(bg.position) : 'center',
+    size: bg.size === 'contain' || bg.size === 'auto' ? bg.size : 'cover',
+  };
+
+  const layout = raw.layout && typeof raw.layout === 'object' ? raw.layout : {};
+  const pick = (value, allowed, fallback) => (allowed.includes(String(value)) ? String(value) : fallback);
+  manifest.layout = {
+    nav: pick(layout.nav, ['top', 'left', 'rail', 'bottom', 'floating'], 'top'),
+    player: pick(layout.player, ['dock', 'glass', 'floating', 'minimal'], 'dock'),
+    card: pick(layout.card, ['cut', 'rounded', 'flat'], 'cut'),
+    lyrics: pick(layout.lyrics || raw.lyrics?.style, ['classic', 'cinema', 'karaoke', 'poster', 'minimal'], 'classic'),
+    glass: num(layout.glass, 0, 1, 0.72),
+    radius: num(layout.radius, 0, 36, 14),
+    pageWidth: num(layout.pageWidth, 960, 2200, 1440),
+    navWidth: num(layout.navWidth, 76, 300, 216),
+    panelAlpha: num(layout.panelAlpha, 0.3, 1, 0.78),
+  };
+
+  const lyrics = raw.lyrics && typeof raw.lyrics === 'object' ? raw.lyrics : {};
+  manifest.lyrics = {
+    align: lyrics.align === 'center' ? 'center' : 'left',
+    size: num(lyrics.size, 0.8, 2.6, 1),
+    lineHeight: num(lyrics.lineHeight, 1.15, 2.4, 1.55),
+    blur: bool(lyrics.blur, false),
+    glow: bool(lyrics.glow, false),
+    highlight: lyrics.highlight === 'pill' || lyrics.highlight === 'underline' || lyrics.highlight === 'plain' ? lyrics.highlight : 'auto',
+  };
+
+  const audio = raw.audio && typeof raw.audio === 'object' ? raw.audio : {};
+  manifest.audio = {
+    visualizer: pick(audio.visualizer, ['bars', 'wave', 'none'], 'bars'),
+    cover: pick(audio.cover, ['square', 'rounded', 'circle'], 'square'),
+    height: num(audio.height, 64, 140, 84),
+  };
+
+  const video = raw.video && typeof raw.video === 'object' ? raw.video : {};
+  manifest.video = {
+    radius: num(video.radius, 0, 32, 12),
+    glow: bool(video.glow, false),
+    ambient: bool(video.ambient, false),
+  };
+
+  const files = (list, inlineField) => {
+    const out = [];
+    if (Array.isArray(list)) {
+      for (const item of list.slice(0, 12)) {
+        const rel = normalizeRel(item);
+        if (rel) out.push(rel);
+      }
+    }
+    return out;
+  };
+  manifest.css = files(raw.css);
+  manifest.js = files(raw.js);
+  return manifest;
+}
+
+function resolveAsset(base, rel) {
+  if (!rel) return '';
+  if (/^(https?:)?\/\//i.test(rel) || rel.startsWith('data:')) return rel;
+  if (rel.startsWith('/')) return rel;
+  return `${base}${rel.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+export class ThemeStore {
+  constructor({ root, publicDir }) {
+    this.root = root;
+    this.publicDir = publicDir;
+    this.dir = path.join(root, 'themes');
+    this.samplesDir = path.join(publicDir, 'themes-samples');
+    fs.mkdirSync(this.dir, { recursive: true });
+    this._cleanupTemp();
+  }
+
+  _cleanupTemp() {
+    try {
+      for (const name of fs.readdirSync(this.dir)) {
+        if (name.startsWith('.tmp-')) fs.rmSync(path.join(this.dir, name), { recursive: true, force: true });
+      }
+    } catch {}
+  }
+
+  _stateFile() {
+    return path.join(this.dir, '_active.json');
+  }
+
+  _readRaw(id) {
+    if (!ID_RE.test(String(id || ''))) return null;
+    const file = path.join(this.dir, id, 'theme.json');
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+
+  publicTheme(id) {
+    const raw = this._readRaw(id);
+    if (!raw) return null;
+    const base = `/theme-assets/${encodeURIComponent(raw.id)}/`;
+    const fileExists = (rel) => {
+      if (!rel) return false;
+      if (rel.startsWith('/')) return true;
+      if (/^https?:/i.test(rel)) return true;
+      try {
+        return fs.statSync(path.join(this.dir, raw.id, rel)).isFile();
+      } catch {
+        return false;
+      }
+    };
+    const out = {
+      ...raw,
+      assetsBase: base,
+      previewUrl: raw.preview ? resolveAsset(base, raw.preview) : '',
+      cssUrls: (raw.css || []).filter(fileExists).map((rel) => resolveAsset(base, rel)),
+      jsUrls: (raw.js || []).filter(fileExists).map((rel) => resolveAsset(base, rel)),
+      fonts: (raw.fonts || []).filter((font) => fileExists(font.src)).map((font) => ({ ...font, url: resolveAsset(base, font.src) })),
+    };
+    out.background = {
+      ...raw.background,
+      imageUrl: fileExists(raw.background?.image) ? resolveAsset(base, raw.background.image) : '',
+      videoUrl: fileExists(raw.background?.video) ? resolveAsset(base, raw.background.video) : '',
+    };
+    return out;
+  }
+
+  list({ includePrivate = false } = {}) {
+    const active = this.activeId();
+    const out = [];
+    for (const name of fs.readdirSync(this.dir)) {
+      if (name.startsWith('_') || name.startsWith('.')) continue;
+      const theme = this.publicTheme(name);
+      if (!theme) continue;
+      out.push({
+        id: theme.id,
+        name: theme.name,
+        author: theme.author,
+        version: theme.version,
+        description: theme.description,
+        mode: theme.mode,
+        previewUrl: theme.previewUrl,
+        active: active === theme.id,
+        installedAt: this._installedAt(theme.id),
+        tags: [theme.layout?.nav, theme.layout?.lyrics, theme.layout?.player].filter(Boolean),
+        colors: {
+          accent: theme.tokens['--ef-signal'] || '',
+          paper: theme.tokens['--ef-paper'] || '',
+          ink: theme.tokens['--ef-ink'] || '',
+          skyAccent: theme.tokens['--theme-accent-2'] || '',
+        },
+        ...(includePrivate ? { manifest: theme } : {}),
+      });
+    }
+    out.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'zh-CN'));
+    return out;
+  }
+
+  _installedAt(id) {
+    try {
+      return fs.statSync(path.join(this.dir, id)).mtime.toISOString();
+    } catch {
+      return null;
+    }
+  }
+
+  activeId() {
+    try {
+      const state = JSON.parse(fs.readFileSync(this._stateFile(), 'utf8'));
+      const id = state && state.active;
+      if (id && ID_RE.test(id) && fs.existsSync(path.join(this.dir, id, 'theme.json'))) return id;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  activeTheme() {
+    const id = this.activeId();
+    return id ? this.publicTheme(id) : null;
+  }
+
+  setActive(id) {
+    if (id == null || id === '' || id === 'default') {
+      fs.writeFileSync(this._stateFile(), JSON.stringify({ active: null, updatedAt: new Date().toISOString() }, null, 2));
+      return { active: null };
+    }
+    if (!this._readRaw(id)) throw new Error('主题不存在');
+    fs.writeFileSync(this._stateFile(), JSON.stringify({ active: id, updatedAt: new Date().toISOString() }, null, 2));
+    return { active: id };
+  }
+
+  async installZip(buffer, { filename = 'theme.efmdtheme', overwrite = true } = {}) {
+    const bytes = new Uint8Array(buffer);
+    if (bytes.byteLength < 20) throw new Error('文件为空或损坏');
+    let total = 0;
+    let count = 0;
+    let found = null;
+    let files;
+    try {
+      files = unzipSync(bytes, {
+        filter(file) {
+          const name = String(file.name || '').replace(/\\/g, '/');
+          if (!name || name.endsWith('/')) return false;
+          if (name.startsWith('__MACOSX/') || name.includes('/__MACOSX/')) return false;
+          if (/(^|\/)\.DS_Store$/.test(name)) return false;
+          total += file.originalSize || 0;
+          count += 1;
+          if (count > MAX_FILES) throw new Error(`主题文件数过多（上限 ${MAX_FILES}）`);
+          if (total > MAX_TOTAL) throw new Error('主题解压后超过 150MB 上限');
+          if ((file.originalSize || 0) > MAX_SINGLE) throw new Error(`单个文件过大：${path.basename(name)}`);
+          return true;
+        },
+      });
+    } catch (error) {
+      throw new Error(error.message || '无法解压主题包（需要 zip / .efmdtheme）');
+    }
+    const names = Object.keys(files).map((n) => n.replace(/\\/g, '/'));
+    // Strip one shared top-level folder, if any.
+    const firstSeg = names[0].split('/')[0] + '/';
+    const strip = names.every((n) => n.startsWith(firstSeg)) && names.some((n) => n.slice(firstSeg.length) === 'theme.json');
+    const normalizeName = (name) => (strip ? name.slice(firstSeg.length) : name);
+    const clean = new Map();
+    for (const rawName of names) {
+      const rel = normalizeName(rawName);
+      if (!rel || rel.includes('\0')) throw new Error('主题包含非法文件名');
+      const parts = rel.split('/');
+      if (parts.some((p) => p === '..' || p === '.' || p === '' || p.startsWith('.'))) throw new Error(`主题包含非法路径：${rel}`);
+      const ext = path.extname(rel).toLowerCase();
+      if (!ALLOWED_EXT.has(ext)) throw new Error(`不支持的主题文件类型：${rel}`);
+      if (rel === 'theme.json') found = files[rawName];
+      clean.set(rel, files[rawName]);
+    }
+    if (!found) throw new Error('主题包根目录缺少 theme.json');
+    let raw;
+    try {
+      raw = JSON.parse(Buffer.from(found).toString('utf8'));
+    } catch {
+      throw new Error('theme.json 不是合法 JSON');
+    }
+    const fallbackId = String(filename).replace(/\.(efmdtheme|zip)$/i, '').toLowerCase();
+    const manifest = normalizeManifest(raw, fallbackId);
+    const exists = (rel) => Boolean(rel) && !/^(https?:)?\/\//i.test(rel) && !rel.startsWith('/') && clean.has(rel);
+    for (const [field, list] of [['css', manifest.css], ['js', manifest.js]]) {
+      for (const rel of list) {
+        if (!clean.has(rel)) throw new Error(`manifest 引用的${field}文件不存在：${rel}`);
+        const ext = path.extname(rel).toLowerCase();
+        if (field === 'css' && ext !== '.css') throw new Error(`css 列表只能引用 .css：${rel}`);
+        if (field === 'js' && ext !== '.js' && ext !== '.mjs') throw new Error(`js 列表只能引用 .js：${rel}`);
+        const size = clean.get(rel).byteLength;
+        if (size > (field === 'css' ? MAX_CSS_BYTES : MAX_JS_BYTES)) throw new Error(`${rel} 超过大小上限`);
+      }
+    }
+    for (const font of manifest.fonts) {
+      if (!font.src.startsWith('/') && !exists(font.src)) throw new Error(`字体文件不存在：${font.src}`);
+    }
+    if (manifest.preview && !manifest.preview.startsWith('/') && !exists(manifest.preview)) throw new Error(`预览图不存在：${manifest.preview}`);
+    for (const key of ['image', 'video']) {
+      const rel = manifest.background[key];
+      if (rel && !exists(rel)) throw new Error(`背景文件不存在：${rel}`);
+    }
+    const target = path.join(this.dir, manifest.id);
+    if (!overwrite && fs.existsSync(target)) throw new Error('同名主题已存在');
+    const temp = path.join(this.dir, `.tmp-${manifest.id}-${Date.now().toString(36)}`);
+    await fsp.mkdir(temp, { recursive: true });
+    try {
+      for (const [rel, data] of clean) {
+        const abs = path.join(temp, rel);
+        if (!abs.startsWith(temp + path.sep)) throw new Error('路径越界');
+        await fsp.mkdir(path.dirname(abs), { recursive: true });
+        await fsp.writeFile(abs, Buffer.from(data));
+      }
+      await fsp.writeFile(path.join(temp, 'theme.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+      const backup = `${target}.old-${Date.now().toString(36)}`;
+      if (fs.existsSync(target)) await fsp.rename(target, backup);
+      try {
+        await fsp.rename(temp, target);
+      } catch (error) {
+        if (fs.existsSync(backup)) await fsp.rename(backup, target).catch(() => {});
+        throw error;
+      }
+      if (fs.existsSync(backup)) fs.rmSync(backup, { recursive: true, force: true });
+    } catch (error) {
+      fs.rmSync(temp, { recursive: true, force: true });
+      throw error;
+    }
+    return this.publicTheme(manifest.id);
+  }
+
+  async remove(id) {
+    if (!ID_RE.test(String(id || ''))) throw new Error('主题 id 不合法');
+    const target = path.join(this.dir, id);
+    if (!fs.existsSync(target)) throw new Error('主题不存在');
+    await fsp.rm(target, { recursive: true, force: true });
+    if (this.activeId() === id) this.setActive(null);
+    return { ok: true };
+  }
+
+  exportZip(id) {
+    const target = path.join(this.dir, id);
+    if (!ID_RE.test(String(id || '')) || !fs.existsSync(path.join(target, 'theme.json'))) throw new Error('主题不存在');
+    const entries = {};
+    const walk = (dir, prefix = '') => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name.startsWith('.')) continue;
+        const abs = path.join(dir, entry.name);
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) walk(abs, rel);
+        else if (entry.name !== 'theme.json') entries[rel] = new Uint8Array(fs.readFileSync(abs));
+      }
+    };
+    walk(target);
+    entries['theme.json'] = new Uint8Array(fs.readFileSync(path.join(target, 'theme.json')));
+    const zipped = zipSync(entries, { level: 6 });
+    return Buffer.from(zipped);
+  }
+
+  samples() {
+    const indexFile = path.join(this.samplesDir, 'index.json');
+    try {
+      const list = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+      if (Array.isArray(list)) {
+        return list
+          .filter((item) => item && typeof item.file === 'string' && /^[a-z0-9._-]+\.(efmdtheme|zip)$/i.test(item.file))
+          .map((item) => ({
+            file: item.file,
+            id: str(item.id, 40),
+            name: str(item.name || item.id || item.file, 60),
+            author: str(item.author, 60),
+            description: str(item.description, 260),
+            previewUrl: str(item.previewUrl || `/themes-samples/${item.file.replace(/\.(efmdtheme|zip)$/i, '.jpg')}`, 200),
+            installed: Boolean(item.id && this._readRaw(item.id)),
+          }));
+      }
+    } catch {}
+    try {
+      return fs.readdirSync(this.samplesDir)
+        .filter((name) => /\.(efmdtheme|zip)$/i.test(name))
+        .map((file) => ({ file, id: file.replace(/\.(efmdtheme|zip)$/i, ''), name: file, author: '', description: '', previewUrl: '', installed: false }));
+    } catch {
+      return [];
+    }
+  }
+
+  async installSample(file) {
+    const name = String(file || '');
+    if (!/^[a-z0-9._-]+\.(efmdtheme|zip)$/i.test(name)) throw new Error('示例文件名不合法');
+    const abs = path.join(this.samplesDir, name);
+    if (!abs.startsWith(this.samplesDir + path.sep) || !fs.existsSync(abs)) throw new Error('示例主题不存在');
+    return this.installZip(await fsp.readFile(abs), { filename: name });
+  }
+
+  /** Express middleware for GET /theme-assets/:id/<rel> */
+  assetHandler() {
+    return (req, res, next) => {
+      let rel;
+      try {
+        rel = decodeURIComponent(req.path || '/').replace(/^\/+/, '');
+      } catch {
+        return res.status(400).end();
+      }
+      const slash = rel.indexOf('/');
+      if (slash <= 0) return res.status(404).end();
+      const id = rel.slice(0, slash);
+      const rest = rel.slice(slash + 1);
+      if (!ID_RE.test(id) || !rest || rest.includes('..') || rest.includes('\0') || rest.split('/').some((p) => p.startsWith('.') || p === '')) return res.status(404).end();
+      const ext = path.extname(rest).toLowerCase();
+      if (!ALLOWED_EXT.has(ext)) return res.status(404).end();
+      const base = path.join(this.dir, id);
+      const abs = path.resolve(base, rest);
+      if (!abs.startsWith(path.resolve(base) + path.sep)) return res.status(404).end();
+      fs.stat(abs, (error, stat) => {
+        if (error || !stat.isFile()) return res.status(404).end();
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        if (ext === '.svg') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+        res.sendFile(abs, next);
+      });
+    };
+  }
+
+  /** Synchronous boot script served at /api/theme/boot.js: applies tokens before first paint. */
+  bootJs() {
+    const theme = this.activeTheme();
+    if (!theme) {
+      return `/* no active theme */\ntry{window.__EFMD_THEME__=null;}catch(e){}\n`;
+    }
+    const css = [];
+    const scope = `:root[data-ef-theme="${theme.id}"]`;
+    const toDecl = (tokens) => Object.entries(tokens || {}).map(([k, v]) => `${k}:${v}`).join(';');
+    if (Object.keys(theme.tokens || {}).length) css.push(`${scope}{${toDecl(theme.tokens)}}`);
+    if (Object.keys(theme.darkTokens || {}).length) css.push(`${scope}[data-theme="dark"]{${toDecl(theme.darkTokens)}}`);
+    for (const font of theme.fonts || []) {
+      css.push(`@font-face{font-family:'${font.family}';src:url('${font.url}');font-weight:${font.weight};font-style:${font.style};font-display:${font.display};}`);
+    }
+    const bg = theme.background || {};
+    const layout = theme.layout || {};
+    const vars = [];
+    vars.push(`--theme-accent:var(--ef-signal)`);
+    vars.push(`--theme-page-max:${layout.pageWidth}px`);
+    vars.push(`--theme-nav-w:${layout.navWidth}px`);
+    vars.push(`--theme-radius:${layout.radius}px`);
+    vars.push(`--theme-glass:${layout.glass}`);
+    vars.push(`--theme-panel-alpha:${Math.round((layout.panelAlpha ?? 0.78) * 100)}%`);
+    if (bg.color) vars.push(`--theme-bg-color:${bg.color}`);
+    if (bg.imageUrl) vars.push(`--theme-bg-image:url("${bg.imageUrl}")`);
+    if (bg.videoUrl) vars.push(`--theme-bg-video:url("${bg.videoUrl}")`);
+    if (bg.overlay) vars.push(`--theme-bg-overlay:${bg.overlay}`);
+    vars.push(`--theme-bg-blur:${bg.blur || 0}px`);
+    vars.push(`--theme-bg-brightness:${bg.brightness ?? 1}`);
+    vars.push(`--theme-bg-opacity:${bg.opacity ?? 1}`);
+    vars.push(`--theme-bg-size:${bg.size || 'cover'}`);
+    vars.push(`--theme-bg-position:${bg.position || 'center'}`);
+    vars.push(`--theme-lyric-scale:${theme.lyrics?.size ?? 1}`);
+    vars.push(`--theme-lyric-leading:${theme.lyrics?.lineHeight ?? 1.55}`);
+    vars.push(`--theme-player-h:${theme.audio?.height || 84}px`);
+    vars.push(`--theme-video-radius:${theme.video?.radius ?? 12}px`);
+    css.push(`${scope}{${vars.join(';')}}`);
+    // Layout attributes applied synchronously.
+    const setAttrs = [
+      `h.dataset.efTheme=${JSON.stringify(theme.id)};`,
+      `h.dataset.efNav=${JSON.stringify(layout.nav || 'top')};`,
+      `h.dataset.efPlayer=${JSON.stringify(layout.player || 'dock')};`,
+      `h.dataset.efCard=${JSON.stringify(layout.card || 'cut')};`,
+      `h.dataset.efLyrics=${JSON.stringify(layout.lyrics || theme.lyrics?.style || 'classic')};`,
+      `h.dataset.efLyricAlign=${JSON.stringify(theme.lyrics?.align || 'left')};`,
+      `h.dataset.efAudio=${JSON.stringify(theme.audio?.cover || 'square')};`,
+      `h.dataset.efViz=${JSON.stringify(theme.audio?.visualizer || 'bars')};`,
+      `h.dataset.efVideo=${JSON.stringify(theme.video?.glow ? 'glow' : 'plain')};`,
+      `h.dataset.efGlass=${layout.glass > 0 ? '1' : '0'};`,
+    ].join('\n  ');
+    const linkTags = (theme.cssUrls || []).map((url, i) => `<link rel="stylesheet" id="ef-theme-css-${i}" href="${url}">`).join('');
+    const json = JSON.stringify(theme).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    const styleText = css.join('\n').replace(/<\/style/gi, '<\\/style');
+    return `/* EFMD theme boot: generated for ${theme.id} */
+(function () {
+  var t = ${json};
+  window.__EFMD_THEME__ = t;
+  var h = document.documentElement;
+  ${setAttrs}
+  try {
+    if (!localStorage.getItem('theme') && t.mode) h.dataset.theme = t.mode;
+  } catch (e) {}
+  try { if (t.mode === 'dark') h.dataset.efThemeMode = 'dark'; } catch (e) {}
+  var st = document.createElement('style');
+  st.id = 'ef-theme-boot-css';
+  st.textContent = ${JSON.stringify(styleText)};
+  (document.head || h).appendChild(st);
+  var links = ${JSON.stringify(linkTags)};
+  if (links) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = links;
+    var head = document.head || h;
+    while (tpl.content.firstChild) head.appendChild(tpl.content.firstChild);
+  }
+})();
+`;
+  }
+}

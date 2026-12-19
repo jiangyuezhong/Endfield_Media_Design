@@ -1,0 +1,296 @@
+/* 下江小春 · 天穹 — theme styles (loaded after app stylesheets) */
+
+html[data-ef-theme='koharu-sky'] {
+  --kh-pink: var(--ef-signal, #ef88ad);
+  --kh-sky: var(--theme-accent-2, #8fc7f2);
+  --kh-gold: var(--theme-halo, #f4d27a);
+  --kh-glass: color-mix(in srgb, var(--ef-panel) 68%, transparent);
+  --kh-shadow: 0 18px 48px rgb(146 112 148 / 0.18);
+}
+
+html[data-ef-theme='koharu-sky'] body::before {
+  background-position: center, 62% 14%;
+  background-size: cover, cover;
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] body::before {
+  filter: blur(0px) brightness(0.86) saturate(1.05);
+}
+
+/* ---------- header / nav ---------- */
+html[data-ef-theme='koharu-sky'] .site-head {
+  background: linear-gradient(180deg, color-mix(in srgb, #ffffff 74%, transparent), color-mix(in srgb, #fdf1f7 60%, transparent));
+  border-right: 1px solid color-mix(in srgb, #ffffff 60%, transparent);
+  box-shadow: 8px 0 40px rgb(160 120 160 / 0.12);
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] .site-head {
+  background: linear-gradient(180deg, color-mix(in srgb, #262038 78%, transparent), color-mix(in srgb, #1d1930 70%, transparent));
+}
+html[data-ef-theme='koharu-sky'] .brand-seal {
+  position: relative;
+  background: linear-gradient(140deg, var(--kh-pink), var(--kh-sky));
+  color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--kh-pink) 45%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .brand-seal::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--kh-gold);
+  border-left-color: transparent;
+  border-bottom-color: transparent;
+  transform: rotate(-24deg);
+  opacity: 0.9;
+  pointer-events: none;
+}
+html[data-ef-theme='koharu-sky'] .brand-text {
+  color: var(--ef-ink);
+  letter-spacing: 0.08em;
+}
+html[data-ef-theme='koharu-sky'] .brand-text small { color: var(--ef-ink-2); }
+
+html[data-ef-theme='koharu-sky'] .main-nav a,
+html[data-ef-theme='koharu-sky'] .main-nav #plugin-nav {
+  border-radius: 14px;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+html[data-ef-theme='koharu-sky'] .main-nav a:hover,
+html[data-ef-theme='koharu-sky'] .main-nav #plugin-nav:hover {
+  background: color-mix(in srgb, var(--kh-pink) 16%, transparent);
+  color: var(--ef-ink);
+  transform: translateX(3px);
+}
+html[data-ef-theme='koharu-sky'] .main-nav a[aria-current='page'] {
+  background: linear-gradient(110deg, var(--kh-pink), color-mix(in srgb, var(--kh-sky) 82%, #fff));
+  color: #fff;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--kh-pink) 42%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .main-nav a[aria-current='page'] small { color: rgb(255 255 255 / 0.85); }
+
+html[data-ef-theme='koharu-sky'] .head-util select,
+html[data-ef-theme='koharu-sky'] .theme-btn {
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--kh-pink) 35%, var(--ef-rule));
+  background: color-mix(in srgb, #fff 62%, transparent);
+  color: var(--ef-ink);
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] .head-util select,
+html[data-ef-theme='koharu-sky'][data-theme='dark'] .theme-btn {
+  background: color-mix(in srgb, #2b2542 60%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .net-state { color: var(--ef-ink-2); }
+html[data-ef-theme='koharu-sky'] .net-state i { background: var(--kh-pink); }
+
+/* plugins menu */
+html[data-ef-theme='koharu-sky'] .plugin-menu {
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--kh-pink) 35%, transparent);
+  background: color-mix(in srgb, var(--ef-panel) 88%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--kh-shadow);
+}
+html[data-ef-theme='koharu-sky'] .plugin-item { border-radius: 12px; }
+
+/* ---------- hero & cards ---------- */
+html[data-ef-theme='koharu-sky'] .hero {
+  position: relative;
+  border-radius: 26px;
+  border: 1px solid color-mix(in srgb, #fff 70%, transparent);
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--kh-sky) 34%, transparent), transparent 58%),
+    linear-gradient(135deg, color-mix(in srgb, #fff 62%, transparent), color-mix(in srgb, #fff 30%, transparent));
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: var(--kh-shadow);
+  overflow: hidden;
+  padding: 1.8rem clamp(1.1rem, 3vw, 2.4rem);
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] .hero {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--kh-sky) 26%, transparent), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, #2c2644 78%, transparent), color-mix(in srgb, #231f38 56%, transparent));
+  border-color: color-mix(in srgb, #fff 12%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .hero::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  top: -50px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--kh-gold) 75%, transparent);
+  box-shadow: 0 0 0 14px color-mix(in srgb, var(--kh-pink) 16%, transparent);
+  pointer-events: none;
+}
+html[data-ef-theme='koharu-sky'] .hero h1,
+html[data-ef-theme='koharu-sky'] .hero-title {
+  letter-spacing: -0.02em;
+}
+html[data-ef-theme='koharu-sky'] .hero h1 em,
+html[data-ef-theme='koharu-sky'] .hero-copy em {
+  color: var(--kh-pink);
+}
+html[data-ef-theme='koharu-sky'] .hero-frame img,
+html[data-ef-theme='koharu-sky'] .hero-visual img {
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgb(80 60 100 / 0.22);
+}
+html[data-ef-theme='koharu-sky'] .ef-btn {
+  border-radius: 999px;
+  padding-inline: 0.95rem;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+html[data-ef-theme='koharu-sky'] .ef-btn:hover { transform: translateY(-1px); }
+html[data-ef-theme='koharu-sky'] .ef-btn.go {
+  background: linear-gradient(110deg, var(--kh-pink), #f6adc9 45%, var(--kh-sky));
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--kh-pink) 42%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .folder-row,
+html[data-ef-theme='koharu-sky'] .photo-card,
+html[data-ef-theme='koharu-sky'] .track-row,
+html[data-ef-theme='koharu-sky'] .search-row {
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--kh-pink) 18%, var(--ef-rule));
+  background: color-mix(in srgb, var(--ef-panel) 60%, transparent);
+  backdrop-filter: blur(12px);
+  padding-inline: 0.9rem;
+}
+html[data-ef-theme='koharu-sky'] .folder-row:hover,
+html[data-ef-theme='koharu-sky'] .track-row:hover {
+  background: color-mix(in srgb, var(--kh-pink) 12%, var(--ef-panel));
+  box-shadow: 0 12px 28px rgb(160 110 150 / 0.16);
+}
+html[data-ef-theme='koharu-sky'] .folder-count b,
+html[data-ef-theme='koharu-sky'] .folder-count span { color: var(--ef-ink); }
+html[data-ef-theme='koharu-sky'] .ef-chip[aria-pressed='true'] {
+  background: linear-gradient(110deg, var(--kh-pink), var(--kh-sky));
+  color: #fff;
+  border-color: transparent;
+}
+html[data-ef-theme='koharu-sky'] .photo-shell { border-radius: 14px; overflow: hidden; }
+html[data-ef-theme='koharu-sky'] .photo-no {
+  background: color-mix(in srgb, #fff 86%, transparent);
+  color: #5d4a63;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  backdrop-filter: blur(8px);
+}
+
+/* ---------- player ---------- */
+html[data-ef-theme='koharu-sky'] .player {
+  background:
+    linear-gradient(120deg, color-mix(in srgb, #ffffff 76%, transparent), color-mix(in srgb, #fbe7f1 58%, transparent));
+  border: 1px solid color-mix(in srgb, #fff 80%, transparent);
+  border-radius: 26px;
+  box-shadow: 0 22px 60px rgb(140 100 146 / 0.28);
+  -webkit-backdrop-filter: blur(26px) saturate(1.35);
+  backdrop-filter: blur(26px) saturate(1.35);
+  color: var(--ef-ink);
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] .player {
+  background: linear-gradient(120deg, color-mix(in srgb, #2c2546 84%, transparent), color-mix(in srgb, #251f3c 70%, transparent));
+  border-color: color-mix(in srgb, #fff 12%, transparent);
+}
+html[data-ef-nav='left'][data-ef-player='floating'][data-ef-theme='koharu-sky'] .player {
+  left: calc(var(--theme-nav-w) + 18px);
+  right: 18px;
+  bottom: 18px;
+}
+html[data-ef-theme='koharu-sky'][data-ef-nav='left'] body.player-on {
+  padding-bottom: calc(var(--player-h) + 42px);
+}
+html[data-ef-theme='koharu-sky'] .player-art {
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgb(120 80 130 / 0.3);
+  border-color: #fff;
+}
+html[data-ef-theme='koharu-sky'] .player .pbtn {
+  border-radius: 50%;
+  border-color: color-mix(in srgb, var(--kh-pink) 35%, transparent);
+  background: color-mix(in srgb, #fff 60%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .player .pbtn.play {
+  background: linear-gradient(140deg, var(--kh-pink), color-mix(in srgb, var(--kh-sky) 75%, #fff));
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--kh-pink) 48%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .player .pbtn.text[aria-pressed='true'] {
+  background: var(--kh-pink);
+  color: #fff;
+}
+html[data-ef-theme='koharu-sky'] .player .p-viz {
+  color: var(--kh-pink);
+  opacity: 0.45;
+}
+html[data-ef-theme='koharu-sky'] .player-timeline input[type='range'] { accent-color: var(--kh-pink); }
+
+/* ---------- dialogs / lyrics ---------- */
+html[data-ef-theme='koharu-sky'] dialog.nowplaying {
+  border-radius: 28px;
+  border: 1px solid color-mix(in srgb, #fff 70%, transparent);
+  background: linear-gradient(140deg, color-mix(in srgb, #fff 82%, transparent), color-mix(in srgb, #fdf0f6 66%, transparent));
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] dialog.nowplaying {
+  background: linear-gradient(140deg, color-mix(in srgb, #272139 88%, transparent), color-mix(in srgb, #1d1930 78%, transparent));
+  border-color: color-mix(in srgb, #fff 12%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .np-cover img {
+  border-radius: 22px;
+  box-shadow: 0 22px 50px rgb(120 80 130 / 0.32);
+}
+html[data-ef-theme='koharu-sky'] .np-viz {
+  color: var(--kh-pink);
+  border-bottom: 0;
+}
+html[data-ef-theme='koharu-sky'] .lyric-line[aria-current='true'] {
+  color: var(--kh-pink);
+  background: transparent;
+  text-shadow: 0 0 26px color-mix(in srgb, var(--kh-pink) 52%, transparent), 0 2px 0 rgb(255 255 255 / 0.45);
+}
+html[data-ef-theme='koharu-sky'][data-theme='dark'] .lyric-line[aria-current='true'] {
+  text-shadow: 0 0 30px color-mix(in srgb, var(--kh-pink) 70%, transparent);
+}
+html[data-ef-theme='koharu-sky'] .lyric-line[aria-current='true']::after {
+  content: '';
+  display: block;
+  width: 42px;
+  height: 2px;
+  margin: 0.35rem auto 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--kh-pink), var(--kh-sky));
+}
+html[data-ef-theme='koharu-sky'] .np-head,
+html[data-ef-theme='koharu-sky'] .nt-body,
+html[data-ef-theme='koharu-sky'] .sd-body { color: var(--ef-ink); }
+html[data-ef-theme='koharu-sky'] .viewer,
+html[data-ef-theme='koharu-sky'] .videoplayer {
+  border-radius: 26px;
+}
+html[data-ef-theme='koharu-sky'] .viewer-stage img,
+html[data-ef-theme='koharu-sky'] .vp-stage {
+  border-radius: 18px;
+}
+
+/* footer */
+html[data-ef-theme='koharu-sky'] .site-foot {
+  border-top: 1px solid color-mix(in srgb, var(--kh-pink) 30%, transparent);
+  background: transparent;
+  backdrop-filter: none;
+  color: var(--ef-ink-2);
+}
+html[data-ef-theme='koharu-sky'] .site-foot .foot-brand { color: var(--ef-ink); }
+
+/* floating petals canvas sits between background and content */
+#ef-theme-fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.82;
+}

@@ -13,6 +13,7 @@ import { pipeline } from 'node:stream/promises';
 import { startDiscovery, DISCOVERY_PORT } from './discovery.js';
 import { SecurityStore } from './security.js';
 import { startAdmin } from './admin.js';
+import { ThemeStore } from './themes.js';
 
 const HERE = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.resolve(HERE, '..');
@@ -105,6 +106,31 @@ const collectUpload = (req, targetDir, allowedExtensions) => new Promise((resolv
 const library = new MediaLibrary({ root: config.library, cacheDir });
 const app = express();
 const extRouter = express.Router();
+const themeStore = new ThemeStore({ root: ROOT, publicDir });
+app.use('/theme-assets', themeStore.assetHandler());
+app.get('/api/theme/boot.js', (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(themeStore.bootJs());
+});
+app.get('/api/theme/active', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, active: themeStore.activeTheme() });
+});
+app.get('/api/themes', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, active: themeStore.activeId(), defaultName: '默认 · Endfield', themes: themeStore.list(), samples: themeStore.samples() });
+});
+app.get('/api/themes/:id/export', (req, res) => {
+  try {
+    const buf = themeStore.exportZip(req.params.id);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${req.params.id}.efmdtheme"`);
+    res.send(buf);
+  } catch (error) {
+    res.status(404).json({ error: 'export_failed', message: error.message });
+  }
+});
 app.disable('x-powered-by');
 app.set('trust proxy', true);
 app.use(express.json({ limit: '2mb' }));
@@ -245,6 +271,39 @@ app.use((req, res, next) => {
     return res.status(429).json({ error: 'rate_limited', message: '请求过于频繁，请稍后再试。' });
   }
   next();
+});
+
+// Theme writes stay behind login + editor role when auth is enabled.
+app.post('/api/themes/import', express.raw({ type: () => true, limit: '150mb' }), async (req, res) => {
+  try {
+    const sample = typeof req.query.sample === 'string' ? req.query.sample : '';
+    let theme;
+    if (sample) theme = await themeStore.installSample(sample);
+    else {
+      if (!Buffer.isBuffer(req.body) || req.body.length < 20) return res.status(400).json({ error: 'empty_upload', message: '请选择 .efmdtheme / zip 主题包' });
+      const filename = String(req.query.filename || req.get('x-filename') || 'theme.efmdtheme');
+      theme = await themeStore.installZip(req.body, { filename });
+    }
+    res.json({ ok: true, theme, themes: themeStore.list() });
+  } catch (error) {
+    res.status(400).json({ error: 'theme_import_failed', message: error.message });
+  }
+});
+app.post('/api/themes/:id/activate', (req, res) => {
+  try {
+    const id = req.params.id === 'default' ? null : req.params.id;
+    res.json({ ok: true, ...themeStore.setActive(id) });
+  } catch (error) {
+    res.status(404).json({ error: 'theme_activate_failed', message: error.message });
+  }
+});
+app.delete('/api/themes/:id', async (req, res) => {
+  try {
+    await themeStore.remove(req.params.id);
+    res.json({ ok: true, active: themeStore.activeId() });
+  } catch (error) {
+    res.status(400).json({ error: 'theme_delete_failed', message: error.message });
+  }
 });
 
 function addresses() {

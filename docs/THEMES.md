@@ -5,7 +5,7 @@
 - 管理入口：导航「主题」(`/themes`)；导入 / 启用 / 导出 / 删除都在这里，或直接调用 API。
 - 当前主题通过 `/api/theme/boot.js` 在 `<head>` 里**同步**注入 CSS 变量、字体、样式表与 `data-ef-*` 属性，首屏不闪。
 - 安装位置：`<server root>/themes/<id>/`；激活状态：`themes/_active.json`。
-- 示例主题：`plugins` 同级的 `themes-samples/koharu-sky/`，打包后位于 `public/themes-samples/koharu-sky.efmdtheme`，在「主题」页点「导入并启用」即可；也可 `node scripts/build-theme.mjs koharu-sky` 重新打包。
+- 示例主题源码在 `themes-samples/`：`koharu-sky`（下江小春 · 天穹）与 `summer-tide`（晴夏 · 潮汐，用户提供的夏日插画）。`node scripts/build-theme.mjs <id>` 会生成 `public/themes-samples/<id>.efmdtheme`；仓库 / 开发服务器里可以在「主题」页一键导入，**APK 与 Windows 安装包不打包任何示例主题**，安装版需要手动导入下载的 `.efmdtheme`。
 
 ## 1. 主题包结构
 
@@ -60,6 +60,7 @@ koharu-sky.efmdtheme (zip)
   },
   "audio": { "visualizer": "wave", "cover": "rounded", "height": 86 },  // bars|wave|none ; square|rounded|circle
   "video": { "radius": 18, "glow": true, "ambient": true },
+  "navigation": { "entries": [ /* 见 2.6：侧边栏 / 手机底栏入口 */ ] },
   "css": ["theme.css"],            // 包内 .css，按顺序加载
   "js": ["theme.js"],              // 包内 .js/.mjs，按顺序执行
   "customCss": "", "customJs": ""  // 不便拆文件时可直接内联（各 ≤200KB）
@@ -118,6 +119,47 @@ koharu-sky.efmdtheme (zip)
 - `layout.player`：`dock`（默认贴底）/ `glass`（更透明磨砂）/ `floating`（悬浮圆角，左右留边距）/ `minimal`（隐藏封面，更紧凑）。
 - `video.radius`、`video.glow` 控制视频弹窗圆角与舞台外发光。
 
+### 2.6 侧边栏 / 手机底栏入口（`navigation.entries`）
+
+主题可以重排、改名、隐藏入口，也可以把它们放进分组。桌面左侧栏与手机底栏共用同一份模型：
+
+```json
+{
+  "navigation": {
+    "entries": [
+      { "id": "home", "label": "首页", "small": "Home" },
+      { "id": "search", "label": "搜索", "small": "Search" },
+      { "id": "files", "label": "归档", "small": "Files", "visible": true },
+      {
+        "id": "other", "label": "更多", "small": "More",
+        "children": [
+          { "id": "terminal", "label": "莱茵生命终端", "small": "Archive" },
+          { "id": "themes", "label": "主题工坊", "small": "Themes" },
+          { "id": "connect", "label": "连接", "small": "Status" }
+        ]
+      },
+      { "id": "plugins", "label": "插件", "small": "Plugins" }
+    ]
+  }
+}
+```
+
+- 内置叶子 `id`：`home` `/`、`search` `/search`、`files` `/files`、`terminal` `/rhinelab/`、`connect` `/connect`、`themes` `/themes`、`plugins`（动态插件菜单）。未知 `id` 会被忽略。
+- `label`（中文）/ `small`（上方拉丁小字）可改名；`visible:false` 可隐藏。
+- 带 `children` 的对象是分组，`children` 可包含叶子对象或 id 字符串；默认分组 `other` 是「其他」，不写 `children` 时沿用 `terminal / connect / themes`。默认主题、默认 `koharu-sky` 已把这三个入口放进「其他」，手机底栏只剩 5 项。
+- 未写 `navigation` 时使用内置默认值；`navigation` 无效时自动回落默认值。
+- 主题页「入口与性能」里可以直接编辑当前主题（或当前默认主题）的 JSON 入口，保存为 `themes/_navigation.json`，不会破坏主题包；「恢复主题定义」会删掉这层覆盖。覆盖也会写进导出的 `.efmdtheme`。
+
+### 2.7 性能模式：关闭主题特效
+
+「主题」页 →「入口与性能」→「关闭主题特效」会把 `efmdThemeEffects=off` 存在当前浏览器，并在 `<head>` 加载主题 CSS / JS 之前设置 `html[data-ef-effects='off']`。关闭后：
+
+- 不加载主题的 `js` / `customJs`，不创建主题视频背景（飘羽 / Canvas 特效不会运行）；
+- 去掉所有 `backdrop-filter`、滤镜模糊、过渡、循环动画与平滑滚动；
+- 保留主题的静态配色、字体、背景图与布局；`prefers-reduced-motion` 也会自动进入该模式。
+
+主题脚本可用 `EFMDTheme.effects` 读取是否开启；也可调用 `EFMDTheme.setEffects(false)`。该设置按浏览器保存，适合安卓 WebView 与低性能设备。
+
 ## 3. 自定义 CSS / JS
 
 - `css` 中的文件在应用样式之后加载，`html[data-ef-theme="<id>"]` 作用域下可直接覆盖任何组件；`customCss` 内联等价。
@@ -171,8 +213,16 @@ window.EFMDTheme.on('themechange', ({ colors }) => redrawWith(colors));
 | POST | `/api/themes/import?filename=…` | 登录且非只读 | 请求体为 zip 二进制（`Content-Type: application/zip`）；或 `?sample=文件` 导入 `public/themes-samples/` |
 | POST | `/api/themes/:id/activate` | 同上 | 启用主题；`:id = default` 恢复默认 |
 | DELETE | `/api/themes/:id` | 同上 | 卸载主题（若为当前主题则自动回落默认） |
+| POST | `/api/themes/navigation` | 登录且非只读 | 保存当前主题 / 默认主题的入口覆盖；请求体 `{ "entries": [...] }` |
+| POST | `/api/themes/navigation/reset` | 同上 | 删除当前主题 / 默认主题的入口覆盖，回到主题包定义 |
 
 开启登录后，主题资源与读取接口保持公开（登录页也要渲染主题），写操作走正常的登录 + editor/admin 角色校验。
+
+### 4.1 恢复原装主题
+
+- 「主题」页「当前主题」右侧的 **恢复默认主题** 按钮在启用任意主题时始终显示；点击后调用 `/api/themes/default/activate`，并清掉本机的日/夜覆盖。默认主题使用中时按钮仍保留，只是禁用。
+- 如果主题 CSS/JS 把页面弄坏，直接打开 `/?theme=default`：页面在加载主题前发出恢复请求，成功后去掉查询参数重载为默认 Endfield 主题。这是给坏主题准备的逃生入口。
+- 卸载当前主题、或主题文件丢失时，`activeId()` 会自动回落到默认主题。
 
 ## 5. 制作主题的工作流
 
@@ -181,10 +231,30 @@ window.EFMDTheme.on('themechange', ({ colors }) => redrawWith(colors));
 3. 打开 `/themes` → 示例区点「导入并启用」，或把 zip 拖进导入区。
 4. 主题色与布局调试：DevTools 里直接改 `document.documentElement.style.setProperty('--ef-signal', '#…')` 或 `delete document.documentElement.dataset.efNav` 验证回落；满意后写回 `theme.json` 再导出。
 
+### 界面回归截图（2026-12-19）
+
+![竖屏音乐播放条修复](screens/330-portrait-player-fixed.png)
+
+![竖屏正在播放：封面、笔记与频谱不再重叠](screens/331-portrait-nowplaying-fixed.png)
+
+![横屏正在播放：短视口自适应与高对比频谱](screens/332-landscape-nowplaying-fixed.png)
+
+![“其他”分组：手机底栏 5 格](screens/336-nav-other-mobile.png)
+
+![“其他”分组：桌面左侧栏飞出菜单](screens/337-nav-other-desktop.png)
+
+![新示例主题 summer-tide（用户图片）](screens/333-summer-tide-desktop.png)
+
+![主题页：关闭特效与入口 JSON 编辑](screens/335-theme-settings-mobile.png)
+
 ### 已测试能力（示例主题 `koharu-sky`）
 
 - 字体导入（`Koharu Text` 从包内 woff2 加载成功），自定义 CSS 覆盖导航、卡片、播放器、歌词。
 - 背景图 + 遮罩、左侧导航、悬浮播放器、电影歌词（当前行粉色发光 + 渐变下划线）、波形频谱、视频圆角发光。
 - Canvas 羽毛特效（遵循 `prefers-reduced-motion`）、`EFMDTheme.colors()` 返回主题色供插件读取。
 - 导入 / 重新导入 / 启用 / 导出 / 删除 / 恢复默认；拒绝非法 zip 与 `../` 路径；`/theme-assets` 穿越返回 404。
-- 变体回归：`bottom` / `floating` / `rail` 导航与 `glass` / `minimal` 播放器切换正常，无横向溢出；移动端 7 格 tabbar 正常。
+- 变体回归：`bottom` / `floating` / `rail` 导航与 `glass` / `minimal` 播放器切换正常，无横向溢出；移动端 5 格 tabbar（「其他」分组收纳终端 / 连接 / 主题）正常。
+- `summer-tide`：用户提供的夏日插画作为背景 / 封面，`navigation.entries` 重排与改名（首页 / 归档 / 更多→终端·主题工坊·连接），静态主题 CSS 动画在关闭特效后停止。
+- 主题页的入口 JSON 保存、恢复主题定义、关闭 / 开启特效；关闭后 `#ef-theme-fx-canvas` 不创建、`backdrop-filter` 为 `none`、`EFMDTheme.effects === false`。
+- 安装样例：`summer-tide` 导入 / 启用 / 导出 / 删除；默认主题恢复与 `/?theme=default` 逃生入口。
+- 打包排除：`EFMD-Server.apk` 与 Windows 安装包内不存在 `themes-samples/`；示例只保留在仓库 / 单独的主题包里。

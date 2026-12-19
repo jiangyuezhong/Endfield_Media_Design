@@ -673,6 +673,10 @@ Windows 服务窗口已关闭、端口被占用，或防火墙未放行。
 
 ## 主题
 
-- 导航「主题」(`/themes`)：上传 / 拖入 `.efmdtheme`（zip）主题包，一键启用、导出、删除、恢复默认；内置示例「下江小春 · 天穹」。
+- 导航「主题」(`/themes`)：上传 / 拖入 `.efmdtheme`（zip）主题包，一键启用、导出、删除、恢复默认；示例源有「下江小春 · 天穹」与新加入的「晴夏 · 潮汐」（用户提供的夏日插画）。**示例主题不打包进 APK / Setup**，安装版请在主题页手动导入对应的 `.efmdtheme`。
 - 主题包可替换：配色 tokens（含暗色）、字体、背景（图/视频/遮罩/模糊）、导航位置（top/left/rail/bottom/floating）、歌词样式（classic/cinema/karaoke/poster/minimal）、播放器与频谱、视频样式、圆角与毛玻璃，以及自定义 CSS/JS。
+- 「入口与性能」：可用 JSON 编辑当前主题 / 默认主题的 `navigation.entries`（改名、排序、隐藏、分组），保存后桌面侧栏与手机底栏一起生效；「恢复主题定义」回到主题包自带入口。默认把「莱茵生命终端」「连接」「主题」收进「其他」，手机底栏只留 5 格。
+- 「关闭主题特效」：停用主题自定义 JS、视频背景、毛玻璃 / 模糊、过渡与循环动画，保留静态配色和背景；适合安卓 WebView。设置保存在当前浏览器，`prefers-reduced-motion` 自动生效。
+- 恢复原装：主题页「恢复默认主题」始终可见；如果主题把页面弄坏，直接打开 `/?theme=default` 即可强制恢复原装 Endfield 主题。
+- 播放器修复：竖屏音乐播放条不再被左侧栏偏移挤窄；正在播放弹窗的封面 / 标题 / 笔记区在手机上正常排布。横屏短视口下弹窗内容自适应并独立滚动，频谱使用高对比 `--ef-viz-accent`。
 - 插件通过 CSS 变量与 `EFMDTheme.colors()` 读取主题色；格式与 API 见 `docs/THEMES.md`，示例源在 `themes-samples/koharu-sky/`，`node scripts/build-theme.mjs koharu-sky` 重新打包。

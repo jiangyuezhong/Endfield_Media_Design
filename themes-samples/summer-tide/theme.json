@@ -1,0 +1,98 @@
+{
+  "format": 1,
+  "id": "summer-tide",
+  "name": "晴夏 · 潮汐",
+  "author": "EFMD Theme Lab · 用户图片",
+  "version": "1.0.0",
+  "description": "从用户提供的夏日海边插画取色：晴空蓝、浪花色、日光金与紫藤；海风玻璃卡片、左侧导航与圆角播放器。",
+  "mode": "light",
+  "preview": "assets/cover.jpg",
+  "tokens": {
+    "--ef-paper": "#eef8fd",
+    "--ef-panel": "#ffffff",
+    "--ef-ink": "#153247",
+    "--ef-ink-2": "#55748a",
+    "--ef-rule": "#cfe5f0",
+    "--ef-chip": "#e4f3fb",
+    "--ef-signal": "#0d8ecf",
+    "--ef-on-signal": "#ffffff",
+    "--ef-danger": "#c2455e",
+    "--ef-tri-a": "#39aee8",
+    "--ef-tri-b": "#ffd36b",
+    "--ef-tri-c": "#8a8ef5",
+    "--ef-mark": "rgba(13,142,207,.28)",
+    "--ef-contour": "rgba(21,50,71,.06)",
+    "--ef-tag-bg": "#174b67",
+    "--ef-tag-fg": "#f2fbff",
+    "--theme-accent-2": "#5fd4ee",
+    "--theme-halo": "#ffd36b",
+    "--theme-blush": "#bfe9ff"
+  },
+  "darkTokens": {
+    "--ef-paper": "#0f1b2a",
+    "--ef-panel": "#16283b",
+    "--ef-ink": "#eef9ff",
+    "--ef-ink-2": "#a9c3d4",
+    "--ef-rule": "#2b4a61",
+    "--ef-chip": "#1d364c",
+    "--ef-signal": "#68d2ff",
+    "--ef-on-signal": "#082231",
+    "--ef-tri-a": "#3aa8de",
+    "--ef-tri-b": "#ffd36b",
+    "--ef-tri-c": "#9c9cff",
+    "--ef-tag-bg": "#d8f1ff",
+    "--ef-tag-fg": "#0d2233",
+    "--theme-bg-overlay": "linear-gradient(180deg, rgba(7,21,36,.58) 0%, rgba(8,22,38,.78) 100%)"
+  },
+  "background": {
+    "image": "assets/background.jpg",
+    "color": "#eef8fd",
+    "overlay": "linear-gradient(115deg, rgba(242,251,255,.74) 0%, rgba(235,249,255,.5) 42%, rgba(255,250,238,.22) 100%)",
+    "blur": 0,
+    "brightness": 1,
+    "opacity": 1,
+    "fixed": true,
+    "position": "center 24%",
+    "size": "cover"
+  },
+  "layout": {
+    "nav": "left",
+    "player": "floating",
+    "card": "rounded",
+    "glass": 0.62,
+    "radius": 16,
+    "pageWidth": 1380,
+    "navWidth": 216,
+    "panelAlpha": 0.78
+  },
+  "lyrics": {
+    "style": "cinema",
+    "align": "center",
+    "size": 1,
+    "lineHeight": 1.6,
+    "blur": false,
+    "glow": true,
+    "highlight": "plain"
+  },
+  "audio": { "visualizer": "wave", "cover": "rounded", "height": 86 },
+  "video": { "radius": 16, "glow": true, "ambient": true },
+  "navigation": {
+    "entries": [
+      { "id": "home", "label": "首页", "small": "Home" },
+      { "id": "search", "label": "搜索", "small": "Search" },
+      { "id": "files", "label": "归档", "small": "Files" },
+      {
+        "id": "other",
+        "label": "更多",
+        "small": "More",
+        "children": [
+          { "id": "terminal", "label": "莱茵生命终端", "small": "Archive" },
+          { "id": "themes", "label": "主题工坊", "small": "Themes" },
+          { "id": "connect", "label": "连接", "small": "Status" }
+        ]
+      },
+      { "id": "plugins", "label": "插件", "small": "Plugins" }
+    ]
+  },
+  "css": ["theme.css"]
+}

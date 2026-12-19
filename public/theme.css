@@ -35,6 +35,10 @@ html[data-ef-theme] body::before {
   inset: -28px;
   z-index: -2;
   pointer-events: none;
+  /* The base Endfield ground uses a contour-line mask.  A theme background
+     must clear it or the photograph is clipped to those faint contours. */
+  -webkit-mask: none !important;
+  mask: none !important;
   background-color: var(--theme-bg-color, transparent);
   background-image: var(--theme-bg-overlay, none), var(--theme-bg-image, none);
   background-position: center, var(--theme-bg-position, center);
@@ -186,10 +190,12 @@ html[data-ef-theme][data-ef-card='rounded'] .hero img {
     gap: 4px;
     flex: 0 0 auto;
   }
-  html[data-ef-theme][data-ef-nav='left'] .main-nav a,
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav a,
+  html[data-ef-theme][data-ef-nav='left'] .main-nav > a,
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav > a,
   html[data-ef-theme][data-ef-nav='left'] .main-nav #plugin-nav,
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav #plugin-nav {
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav #plugin-nav,
+  html[data-ef-theme][data-ef-nav='left'] .main-nav .nav-trigger,
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-trigger {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -202,17 +208,21 @@ html[data-ef-theme][data-ef-card='rounded'] .hero img {
     gap: 2px;
   }
   html[data-ef-theme][data-ef-nav='left'] .main-nav .nav-plugins,
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-plugins {
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-plugins,
+  html[data-ef-theme][data-ef-nav='left'] .main-nav .nav-group,
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-group {
     display: block;
     width: 100%;
   }
-  html[data-ef-theme][data-ef-nav='left'] .main-nav a[aria-current='page'],
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav a[aria-current='page'] {
+  html[data-ef-theme][data-ef-nav='left'] .main-nav > a[aria-current='page'],
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav > a[aria-current='page'],
+  html[data-ef-theme][data-ef-nav='left'] .main-nav .nav-trigger[aria-current='page'],
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-trigger[aria-current='page'] {
     background: linear-gradient(100deg, color-mix(in srgb, var(--ef-signal) 88%, transparent), color-mix(in srgb, var(--ef-signal) 55%, transparent));
     color: var(--ef-on-signal);
   }
-  html[data-ef-theme][data-ef-nav='left'] .main-nav .plugin-menu,
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav .plugin-menu {
+  html[data-ef-theme][data-ef-nav='left'] .main-nav .nav-menu,
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-menu {
     left: calc(100% + 10px);
     top: 0;
     border-radius: var(--theme-radius);
@@ -269,8 +279,9 @@ html[data-ef-theme][data-ef-card='rounded'] .hero img {
   html[data-ef-theme][data-ef-nav='rail'] .brand-seal {
     margin-inline: auto;
   }
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav a,
-  html[data-ef-theme][data-ef-nav='rail'] .main-nav #plugin-nav {
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav > a,
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav #plugin-nav,
+  html[data-ef-theme][data-ef-nav='rail'] .main-nav .nav-trigger {
     align-items: center;
     text-align: center;
     padding: 9px 4px;
@@ -319,22 +330,25 @@ html[data-ef-theme][data-ef-card='rounded'] .hero img {
     border-radius: 999px;
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.18);
   }
-  html[data-ef-theme][data-ef-nav='bottom'] .main-nav a,
-  html[data-ef-theme][data-ef-nav='bottom'] .main-nav #plugin-nav {
+  html[data-ef-theme][data-ef-nav='bottom'] .main-nav > a,
+  html[data-ef-theme][data-ef-nav='bottom'] .main-nav #plugin-nav,
+  html[data-ef-theme][data-ef-nav='bottom'] .main-nav .nav-trigger {
     min-width: 0;
     padding: 8px 14px;
     border-radius: 999px;
     align-items: center;
     text-align: center;
   }
-  html[data-ef-theme][data-ef-nav='bottom'] .main-nav a[aria-current='page'] {
+  html[data-ef-theme][data-ef-nav='bottom'] .main-nav > a[aria-current='page'],
+  html[data-ef-theme][data-ef-nav='bottom'] .main-nav .nav-trigger[aria-current='page'] {
     background: var(--ef-signal);
     color: var(--ef-on-signal);
   }
-  html[data-ef-theme][data-ef-nav='bottom'] .nav-plugins {
+  html[data-ef-theme][data-ef-nav='bottom'] .nav-plugins,
+  html[data-ef-theme][data-ef-nav='bottom'] .nav-group {
     display: block;
   }
-  html[data-ef-theme][data-ef-nav='bottom'] .plugin-menu {
+  html[data-ef-theme][data-ef-nav='bottom'] .nav-menu {
     top: auto;
     bottom: calc(100% + 14px);
     left: 50%;
@@ -596,6 +610,35 @@ html[data-ef-theme] .video-poster {
 /* ---------- scrollbar ---------- */
 html[data-ef-theme] * {
   scrollbar-color: color-mix(in srgb, var(--ef-signal) 65%, var(--ef-rule)) transparent;
+}
+
+/* ---------- performance mode (Android WebView) ----------
+   The theme runtime also skips custom JS and video backgrounds when this
+   attribute is present; here we remove the expensive paint effects. */
+html[data-ef-theme][data-ef-effects='off'] *,
+html[data-ef-theme][data-ef-effects='off'] *::before,
+html[data-ef-theme][data-ef-effects='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-ef-theme][data-ef-effects='off'] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-ef-theme][data-ef-effects='off'] body::before {
+  filter: none !important;
+  transform: none !important;
+}
+html[data-ef-theme][data-ef-effects='off'] #ef-theme-fx-canvas,
+html[data-ef-theme][data-ef-effects='off'] #ef-theme-bg-video {
+  display: none !important;
+}
+html[data-ef-theme][data-ef-effects='off'] .player,
+html[data-ef-theme][data-ef-effects='off'] dialog.nowplaying,
+html[data-ef-theme][data-ef-effects='off'] dialog.viewer,
+html[data-ef-theme][data-ef-effects='off'] .site-head {
+  background: var(--ef-panel) !important;
 }
 
 /* reduced motion for theme effects */

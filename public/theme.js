@@ -16,6 +16,8 @@
  */
 (() => {
   const manifest = window.__EFMD_THEME__ || null;
+  const root = document.documentElement;
+  const effectsEnabled = root.dataset.efEffects !== 'off';
   const listeners = new Map();
 
   function readColors() {
@@ -48,6 +50,7 @@
     active: Boolean(manifest),
     id: manifest ? manifest.id : null,
     manifest,
+    effects: effectsEnabled,
     version: manifest ? manifest.version : null,
     colors: readColors,
     cssVar(name) {
@@ -91,11 +94,14 @@
     reload() {
       location.reload();
     },
+    setEffects(enabled) {
+      try { localStorage.setItem('efmdThemeEffects', enabled ? 'on' : 'off'); } catch {}
+      location.reload();
+    },
   };
   window.EFMDTheme = api;
 
   // Re-broadcast palette when the day/night toggle or accent changes the CSS vars.
-  const root = document.documentElement;
   let lastMode = root.dataset.theme || '';
   const observer = new MutationObserver(() => {
     const mode = root.dataset.theme || '';
@@ -119,7 +125,7 @@
   else attachAudio();
 
   // Optional video background layer (behind body::before overlay).
-  if (manifest && manifest.background && manifest.background.videoUrl) {
+  if (effectsEnabled && manifest && manifest.background && manifest.background.videoUrl) {
     const video = document.createElement('video');
     video.id = 'ef-theme-bg-video';
     video.src = manifest.background.videoUrl;
@@ -147,7 +153,7 @@
     });
 
   (async () => {
-    if (manifest) {
+    if (manifest && effectsEnabled) {
       try {
         for (const url of manifest.jsUrls || []) await loadScript(url);
         if (manifest.customJs && manifest.customJs.trim()) {

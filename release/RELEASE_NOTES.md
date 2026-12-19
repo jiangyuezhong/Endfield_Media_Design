@@ -34,6 +34,16 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - 示例主题「下江小春 · 天穹」：`public/themes-samples/koharu-sky.efmdtheme`（源目录 `themes-samples/koharu-sky/`，`node scripts/build-theme.mjs koharu-sky` 重新打包）。
 - 新增 `window.EFMDTheme` API 与 `docs/THEMES.md`；插件通过 CSS 变量与 `EFMDTheme.colors()` 读取主题色。
 
+## 2026-12-19 修复与主题增强
+
+- 竖屏音乐播放：主题左侧栏只在桌面断点偏移播放条，手机不再被挤成 132px 窄条；正在播放弹窗的封面 / 标题 / 笔记区恢复正常网格流，不再与频谱重叠。
+- 横屏正在播放：短视口自动压缩头部、频谱与歌词区，封面 / 笔记列独立滚动；修复弹窗内容被裁切。频谱改用 `--ef-viz-accent` 高对比绘制，粉底粉字问题解决。
+- 导航：默认把「莱茵生命终端」「连接」「主题」收进「其他」分组，手机底栏 5 格、桌面侧栏 / 各导航变体同步；「其他」在桌面左侧栏使用飞出菜单，在手机使用底部面板。
+- 主题系统：`navigation.entries` 可改名 / 排序 / 隐藏 / 分组；主题页可编辑当前主题或默认主题的入口 JSON 并恢复主题定义。新增「关闭主题特效」性能模式（不加载主题 JS / 视频背景，去掉模糊、过渡与循环动画）。
+- 新示例主题 `summer-tide`「晴夏 · 潮汐」，用户提供的夏日插画作为背景与封面；`koharu-sky` 与新主题均修复手机播放条与频谱对比度。
+- **所有示例主题不打包进 APK / Setup**：Server APK 与 Windows 安装包内的 `themes-samples/` 已清空排除；主题页始终可用「恢复默认主题」，坏主题可用 `/?theme=default` 恢复原装。
+- 主题背景不再被 Endfield 地形轮廓的 `mask` 裁掉（修复主题背景照片几乎不可见）。
+
 ## Assets
 
 - `EFMD-Archive.apk` — Android client, arm64 not required (WebView), debug-signed.

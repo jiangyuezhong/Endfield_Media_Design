@@ -6,5 +6,13 @@
     "author": "EFMD Theme Lab",
     "description": "参考《蔚蓝档案》下江小春的粉羽与晴空配色：左侧导航、电影感居中歌词、悬浮毛玻璃播放器、圆角卡片与飘落羽毛。",
     "previewUrl": "/themes-samples/koharu-sky.jpg"
+  },
+  {
+    "file": "summer-tide.efmdtheme",
+    "id": "summer-tide",
+    "name": "晴夏 · 潮汐",
+    "author": "EFMD Theme Lab · 用户图片",
+    "description": "从用户提供的夏日海边插画取色：晴空蓝、浪花色、日光金与紫藤；海风玻璃卡片、左侧导航与圆角播放器。",
+    "previewUrl": "/themes-samples/summer-tide.jpg"
   }
 ]

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { build } from '../RhineLab/node_modules/esbuild/lib/main.js';
 await build({
   entryPoints: ['server/index.js'],
@@ -20,7 +21,6 @@ console.log('built (ascii route regex fallback)');
 
 // Plugins are NOT bundled into the APK: they ship separately in plugins/ and are
 // installed from the admin page (127.0.0.1:8788) after the server is running.
-import path from 'node:path';
 const extensionDir = path.join('android-server', 'project', 'extensions');
 fs.rmSync(extensionDir, { recursive: true, force: true });
 fs.mkdirSync(extensionDir, { recursive: true });
@@ -29,5 +29,13 @@ console.log('extensions left empty for mobile (install from plugins/)');
 
 // Always refresh the web UI inside the phone project so APK assets never go stale.
 fs.rmSync(path.join('android-server', 'project', 'public'), { recursive: true, force: true });
-fs.cpSync('public', path.join('android-server', 'project', 'public'), { recursive: true });
-console.log('public refreshed for mobile');
+// Sample theme packages are optional downloads, never part of the APK payload.
+const notSampleThemes = (src) => {
+  const rel = path.relative('public', src).replace(/\\/g, '/');
+  return rel !== 'themes-samples' && !rel.startsWith('themes-samples/');
+};
+fs.cpSync('public', path.join('android-server', 'project', 'public'), { recursive: true, filter: notSampleThemes });
+if (fs.existsSync(path.join('android-server', 'project', 'public', 'themes-samples'))) {
+  throw new Error('themes-samples must not be bundled into the server APK');
+}
+console.log('public refreshed for mobile (sample themes excluded)');

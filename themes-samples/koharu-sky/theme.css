@@ -50,23 +50,25 @@ html[data-ef-theme='koharu-sky'] .brand-text {
 }
 html[data-ef-theme='koharu-sky'] .brand-text small { color: var(--ef-ink-2); }
 
-html[data-ef-theme='koharu-sky'] .main-nav a,
-html[data-ef-theme='koharu-sky'] .main-nav #plugin-nav {
+html[data-ef-theme='koharu-sky'] .main-nav > a,
+html[data-ef-theme='koharu-sky'] .main-nav .nav-trigger {
   border-radius: 14px;
   transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
-html[data-ef-theme='koharu-sky'] .main-nav a:hover,
-html[data-ef-theme='koharu-sky'] .main-nav #plugin-nav:hover {
+html[data-ef-theme='koharu-sky'] .main-nav > a:hover,
+html[data-ef-theme='koharu-sky'] .main-nav .nav-trigger:hover {
   background: color-mix(in srgb, var(--kh-pink) 16%, transparent);
   color: var(--ef-ink);
   transform: translateX(3px);
 }
-html[data-ef-theme='koharu-sky'] .main-nav a[aria-current='page'] {
+html[data-ef-theme='koharu-sky'] .main-nav > a[aria-current='page'],
+html[data-ef-theme='koharu-sky'] .main-nav .nav-trigger[aria-current='page'] {
   background: linear-gradient(110deg, var(--kh-pink), color-mix(in srgb, var(--kh-sky) 82%, #fff));
   color: #fff;
   box-shadow: 0 8px 20px color-mix(in srgb, var(--kh-pink) 42%, transparent);
 }
-html[data-ef-theme='koharu-sky'] .main-nav a[aria-current='page'] small { color: rgb(255 255 255 / 0.85); }
+html[data-ef-theme='koharu-sky'] .main-nav > a[aria-current='page'] small,
+html[data-ef-theme='koharu-sky'] .main-nav .nav-trigger[aria-current='page'] small { color: rgb(255 255 255 / 0.85); }
 
 html[data-ef-theme='koharu-sky'] .head-util select,
 html[data-ef-theme='koharu-sky'] .theme-btn {
@@ -83,7 +85,7 @@ html[data-ef-theme='koharu-sky'] .net-state { color: var(--ef-ink-2); }
 html[data-ef-theme='koharu-sky'] .net-state i { background: var(--kh-pink); }
 
 /* plugins menu */
-html[data-ef-theme='koharu-sky'] .plugin-menu {
+html[data-ef-theme='koharu-sky'] .nav-menu {
   border-radius: 18px;
   border-color: color-mix(in srgb, var(--kh-pink) 35%, transparent);
   background: color-mix(in srgb, var(--ef-panel) 88%, transparent);
@@ -194,10 +196,14 @@ html[data-ef-theme='koharu-sky'][data-theme='dark'] .player {
   background: linear-gradient(120deg, color-mix(in srgb, #2c2546 84%, transparent), color-mix(in srgb, #251f3c 70%, transparent));
   border-color: color-mix(in srgb, #fff 12%, transparent);
 }
-html[data-ef-nav='left'][data-ef-player='floating'][data-ef-theme='koharu-sky'] .player {
-  left: calc(var(--theme-nav-w) + 18px);
-  right: 18px;
-  bottom: 18px;
+/* The left sidebar only exists at the desktop breakpoint.  Keeping this offset
+   unconditional squeezes the phone player into the right edge (portrait bug). */
+@media (min-width: 821px) {
+  html[data-ef-nav='left'][data-ef-player='floating'][data-ef-theme='koharu-sky'] .player {
+    left: calc(var(--theme-nav-w) + 18px);
+    right: 18px;
+    bottom: 18px;
+  }
 }
 html[data-ef-theme='koharu-sky'][data-ef-nav='left'] body.player-on {
   padding-bottom: calc(var(--player-h) + 42px);
@@ -223,8 +229,9 @@ html[data-ef-theme='koharu-sky'] .player .pbtn.text[aria-pressed='true'] {
   color: #fff;
 }
 html[data-ef-theme='koharu-sky'] .player .p-viz {
-  color: var(--kh-pink);
-  opacity: 0.45;
+  color: color-mix(in srgb, var(--ef-ink) 72%, var(--kh-pink));
+  --ef-viz-accent: color-mix(in srgb, var(--ef-ink) 55%, var(--kh-pink));
+  opacity: 0.42;
 }
 html[data-ef-theme='koharu-sky'] .player-timeline input[type='range'] { accent-color: var(--kh-pink); }
 
@@ -242,9 +249,20 @@ html[data-ef-theme='koharu-sky'] .np-cover img {
   border-radius: 22px;
   box-shadow: 0 22px 50px rgb(120 80 130 / 0.32);
 }
+/* Pink-on-pink disappears in landscape.  Mix the accent with the theme ink so
+   the spectrum stays legible in both light and dark modes. */
+html[data-ef-theme='koharu-sky'] .np-viz-wrap {
+  margin-top: 0.8rem;
+  padding: 0.55rem 0.9rem 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--kh-pink) 28%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ef-panel) 64%, transparent);
+}
 html[data-ef-theme='koharu-sky'] .np-viz {
-  color: var(--kh-pink);
+  color: color-mix(in srgb, var(--ef-ink) 76%, var(--kh-pink));
+  --ef-viz-accent: color-mix(in srgb, var(--ef-ink) 58%, var(--kh-pink));
   border-bottom: 0;
+  opacity: 1;
 }
 html[data-ef-theme='koharu-sky'] .lyric-line[aria-current='true'] {
   color: var(--kh-pink);

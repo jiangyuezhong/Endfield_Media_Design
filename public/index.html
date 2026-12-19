@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN" data-ef-accent="amber" data-ef-paper="warm" data-ef-cut="standard" data-ef-ground="contours" data-ef-density="standard" data-ef-motion="full">
 <head>
   <meta charset="utf-8" />
@@ -15,6 +15,27 @@
       const t = forced === 'light' || forced === 'dark' ? forced : localStorage.getItem('theme');
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     } catch {}
+  </script>
+  <script>
+    (function () {
+      // Escape hatch for a theme with broken CSS/JS: open /?theme=default.
+      try {
+        if (new URLSearchParams(location.search).get('theme') === 'default') {
+          fetch('/api/themes/default/activate', { method: 'POST' }).then(function () {
+            try { localStorage.removeItem('theme'); localStorage.removeItem('efmd-theme-toggle'); } catch (e) {}
+            location.replace(location.pathname + location.hash);
+          }).catch(function () {});
+        }
+      } catch (e) {}
+      // Performance mode for Android WebView: apply before the theme CSS/JS loads.
+      try {
+        var fx = localStorage.getItem('efmdThemeEffects');
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.documentElement.dataset.efEffects = fx === 'off' || reduce ? 'off' : 'on';
+      } catch (e) {
+        document.documentElement.dataset.efEffects = 'on';
+      }
+    })();
   </script>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
@@ -38,14 +59,19 @@
     </a>
     <nav class="main-nav" aria-label="主导航">
       <a href="/" data-nav="home" data-link><small>Library</small>资料库</a>
-      <a href="/rhinelab/" data-nav="terminal"><small>Archive</small>RhineLab</a>
       <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
-    <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
-      <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
-      <a href="/themes" data-nav="themes" data-link><small>Themes</small>主题</a>
+      <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
+      <div class="nav-group">
+        <button type="button" class="nav-trigger" data-nav-trigger="other" data-nav-children="terminal,connect,themes" aria-haspopup="true" aria-expanded="false"><small>More</small>其他</button>
+        <div class="nav-menu" data-nav-panel="other" hidden>
+          <a href="/rhinelab/" data-nav="terminal"><small>Archive</small>莱茵生命终端</a>
+          <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
+          <a href="/themes" data-nav="themes" data-link><small>Themes</small>主题</a>
+        </div>
+      </div>
       <div class="nav-plugins" data-no-i18n>
-        <button type="button" id="plugin-nav" aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
-        <div class="plugin-menu" id="plugin-menu" hidden><p class="ef-empty">加载中…</p></div>
+        <button type="button" id="plugin-nav" class="nav-trigger" aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
+        <div class="plugin-menu nav-menu" id="plugin-menu" hidden><p class="ef-empty">加载中…</p></div>
       </div>
     </nav>
     <div class="head-util">
@@ -134,11 +160,9 @@
 
   <nav class="ef-tabbar mobile-tabbar" aria-label="主要导航">
     <a href="/" data-nav="home" data-link><small>Library</small>资料库</a>
-    <a href="/rhinelab/" data-nav="terminal"><small>Archive</small>RhineLab</a>
     <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
     <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
-    <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
-    <a href="/themes" data-nav="themes" data-link><small>Themes</small>主题</a>
+    <button type="button" class="plugin-tab tab-trigger" data-nav-trigger="other" data-nav-children="terminal,connect,themes" aria-haspopup="true" aria-expanded="false"><small>More</small>其他</button>
     <button type="button" class="plugin-tab" id="plugin-mobile" data-no-i18n aria-haspopup="true" aria-expanded="false"><small>Plugins</small>插件</button>
   </nav>
 

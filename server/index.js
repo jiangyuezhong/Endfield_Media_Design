@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -119,7 +119,17 @@ app.get('/api/theme/active', (req, res) => {
 });
 app.get('/api/themes', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, active: themeStore.activeId(), defaultName: '默认 · Endfield', themes: themeStore.list(), samples: themeStore.samples() });
+  const activeId = themeStore.activeId();
+  res.json({
+    ok: true,
+    active: activeId,
+    defaultName: '默认 · Endfield',
+    navigation: themeStore.navigationFor(activeId),
+    themeNavigation: themeStore.manifestNavigation(activeId),
+    navigationCustom: themeStore.hasNavigationOverride(activeId),
+    themes: themeStore.list(),
+    samples: themeStore.samples(),
+  });
 });
 app.get('/api/themes/:id/export', (req, res) => {
   try {
@@ -287,6 +297,26 @@ app.post('/api/themes/import', express.raw({ type: () => true, limit: '150mb' })
     res.json({ ok: true, theme, themes: themeStore.list() });
   } catch (error) {
     res.status(400).json({ error: 'theme_import_failed', message: error.message });
+  }
+});
+app.post('/api/themes/navigation', (req, res) => {
+  try {
+    const activeId = themeStore.activeId();
+    const entries = req.body && (Array.isArray(req.body) ? req.body : req.body.entries);
+    if (!Array.isArray(entries)) return res.status(400).json({ error: 'bad_navigation', message: '请求体需要 { entries: [...] }' });
+    const navigation = themeStore.setNavigation(activeId, { entries });
+    res.json({ ok: true, active: activeId, navigation, custom: true });
+  } catch (error) {
+    res.status(400).json({ error: 'theme_navigation_failed', message: error.message });
+  }
+});
+app.post('/api/themes/navigation/reset', (req, res) => {
+  try {
+    const activeId = themeStore.activeId();
+    const navigation = themeStore.resetNavigation(activeId);
+    res.json({ ok: true, active: activeId, navigation, custom: false });
+  } catch (error) {
+    res.status(400).json({ error: 'theme_navigation_reset_failed', message: error.message });
   }
 });
 app.post('/api/themes/:id/activate', (req, res) => {

@@ -1,4 +1,4 @@
-﻿import { wireTheme, toast } from './assets/fx.js';
+import { wireTheme, toast } from './assets/fx.js';
 
 /* ------------------------------------------------------------------ *
  * EFMD LOCAL ARCHIVE — client
@@ -226,11 +226,154 @@ function updateFrame() {
   if (scan) scan.textContent = scanning ? `读取中 ${lib.scan.done} / ${lib.scan.total}` : fmtDateTime(lib.scannedAt);
 }
 
+const NAV_META = {
+  home: { href: '/', small: 'Library', label: '资料库' },
+  search: { href: '/search', small: 'Search', label: '搜索' },
+  files: { href: '/files', small: 'Files', label: '文件' },
+  terminal: { href: '/rhinelab/', small: 'Archive', label: '莱茵生命终端', full: true },
+  connect: { href: '/connect', small: 'Status', label: '连接' },
+  themes: { href: '/themes', small: 'Themes', label: '主题' },
+  plugins: { href: null, small: 'Plugins', label: '插件' },
+};
+const DEFAULT_NAV_ENTRIES = [
+  { id: 'home' },
+  { id: 'search' },
+  { id: 'files' },
+  { id: 'other', label: '其他', small: 'More', children: [{ id: 'terminal' }, { id: 'connect' }, { id: 'themes' }] },
+  { id: 'plugins' },
+];
+
+function themeNavEntries() {
+  const supplied = window.__EFMD_THEME__ && window.__EFMD_THEME__.navigation && window.__EFMD_THEME__.navigation.entries;
+  return Array.isArray(supplied) && supplied.length ? supplied : DEFAULT_NAV_ENTRIES;
+}
+
+function navLinkMarkup(entry) {
+  const id = String(entry && entry.id || '');
+  const meta = NAV_META[id];
+  if (!meta || !meta.href) return '';
+  const small = esc(entry.small || meta.small || '');
+  const label = esc(entry.label || meta.label || id);
+  return `<a href="${meta.href}" data-nav="${esc(id)}"${meta.full ? '' : ' data-link'}><small>${small}</small>${label}</a>`;
+}
+
+function navGroupMarkup(entry, mobile) {
+  const children = (Array.isArray(entry.children) ? entry.children : []).filter((child) => child && child.visible !== false && NAV_META[child.id] && NAV_META[child.id].href);
+  if (!children.length) return '';
+  const id = String(entry.id || 'other');
+  const label = esc(entry.label || (id === 'other' ? '其他' : id));
+  const small = esc(entry.small || (id === 'other' ? 'More' : ''));
+  const childIds = children.map((child) => child.id).join(',');
+  const trigger = `<button type="button" class="${mobile ? 'plugin-tab tab-trigger' : 'nav-trigger'}" data-nav-trigger="${esc(id)}" data-nav-children="${esc(childIds)}" aria-haspopup="true" aria-expanded="false"><small>${small}</small>${label}</button>`;
+  if (mobile) return trigger;
+  return `<div class="nav-group">${trigger}<div class="nav-menu" data-nav-panel="${esc(id)}" hidden>${children.map(navLinkMarkup).join('')}</div></div>`;
+}
+
+function navPluginMarkup(entry, mobile) {
+  const label = esc(entry.label || '插件');
+  const small = esc(entry.small || 'Plugins');
+  if (mobile) {
+    return `<button type="button" class="plugin-tab" id="plugin-mobile" aria-haspopup="true" aria-expanded="false"><small>${small}</small>${label}</button>`;
+  }
+  return `<div class="nav-plugins nav-group"><button type="button" id="plugin-nav" class="nav-trigger" aria-haspopup="true" aria-expanded="false"><small>${small}</small>${label}</button><div class="plugin-menu nav-menu" id="plugin-menu" hidden><p class="ef-empty">加载中…</p></div></div>`;
+}
+
+function navEntryMarkup(entry, mobile) {
+  if (!entry || entry.visible === false) return '';
+  if (Array.isArray(entry.children)) return navGroupMarkup(entry, mobile);
+  if (entry.id === 'plugins') return navPluginMarkup(entry, mobile);
+  return navLinkMarkup(entry);
+}
+
+/** Re-render both the desktop sidebar/header and the mobile tabbar from the theme manifest. */
+function applyThemeNavigation() {
+  const entries = themeNavEntries();
+  const main = document.querySelector('.main-nav');
+  const mobile = document.querySelector('.mobile-tabbar');
+  if (main) main.innerHTML = entries.map((entry) => navEntryMarkup(entry, false)).join('');
+  if (mobile) mobile.innerHTML = entries.map((entry) => navEntryMarkup(entry, true)).join('');
+}
+
+function wireThemeNavMenus() {
+  const triggers = [...document.querySelectorAll('[data-nav-trigger]')];
+  const panels = [...document.querySelectorAll('[data-nav-panel]')];
+  if (!triggers.length || !panels.length) return;
+  const homes = new Map(panels.map((panel) => [panel, panel.parentElement]));
+  const setExpanded = (id, open) => {
+    triggers.filter((trigger) => trigger.dataset.navTrigger === id).forEach((trigger) => trigger.setAttribute('aria-expanded', String(open)));
+  };
+  const closeAll = (except) => {
+    panels.forEach((panel) => {
+      if (panel === except) return;
+      panel.hidden = true;
+      panel.classList.remove('mobile-sheet');
+      panel.classList.remove('nav-flyout');
+      panel.style.left = '';
+      panel.style.top = '';
+      const home = homes.get(panel);
+      if (home && panel.parentElement !== home) home.appendChild(panel);
+      setExpanded(panel.dataset.navPanel, false);
+    });
+  };
+  const closePlugin = () => {
+    const menu = document.getElementById('plugin-menu');
+    if (menu) menu.hidden = true;
+    ['plugin-nav', 'plugin-mobile'].forEach((id) => document.getElementById(id)?.setAttribute('aria-expanded', 'false'));
+  };
+  triggers.forEach((trigger) => {
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const id = trigger.dataset.navTrigger;
+      const panel = panels.find((item) => item.dataset.navPanel === id);
+      if (!panel) return;
+      const willOpen = panel.hidden;
+      closeAll(willOpen ? panel : null);
+      if (willOpen) closePlugin();
+      const mobile = Boolean(trigger.closest('.mobile-tabbar'));
+      const leftRail = ['left', 'rail'].includes(document.documentElement.dataset.efNav);
+      if (mobile) document.body.appendChild(panel);
+      else if (leftRail) {
+        document.body.appendChild(panel);
+        panel.classList.add('nav-flyout');
+      }
+      else {
+        const home = homes.get(panel);
+        if (home) home.appendChild(panel);
+      }
+      panel.classList.toggle('mobile-sheet', mobile);
+      panel.hidden = !willOpen;
+      if (willOpen && leftRail && !mobile) {
+        const rect = trigger.getBoundingClientRect();
+        panel.style.left = `${Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, rect.right + 10))}px`;
+        panel.style.top = `${Math.max(8, Math.min(window.innerHeight - panel.offsetHeight - 8, rect.top))}px`;
+      }
+      setExpanded(id, willOpen);
+    });
+  });
+  panels.forEach((panel) => {
+    panel.addEventListener('click', (event) => {
+      if (event.target.closest('a[href]')) closeAll();
+    });
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-nav-trigger]') || event.target.closest('[data-nav-panel]')) return;
+    closeAll();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeAll();
+  });
+}
+
 function setNav(path) {
   const section = path === '/' ? 'home' : path.startsWith('/folder/') ? 'home' : path.startsWith('/search') ? 'search' : path.startsWith('/files') || path.startsWith('/mid') || path.startsWith('/convert') ? 'files' : path.startsWith('/connect') ? 'connect' : path.startsWith('/themes') ? 'themes' : '';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('[data-nav-children]').forEach((button) => {
+    const active = String(button.dataset.navChildren || '').split(',').includes(section);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   });
 }
 
@@ -1293,14 +1436,36 @@ function wireSd() {
   const openMenu = (fromMobile) => {
     if (!menu) return;
     const open = menu.hidden;
+    if (open) {
+      document.querySelectorAll('[data-nav-panel]').forEach((panel) => {
+        panel.hidden = true;
+        panel.classList.remove('mobile-sheet');
+        panel.classList.remove('nav-flyout');
+        panel.style.left = '';
+        panel.style.top = '';
+      });
+      document.querySelectorAll('[data-nav-trigger]').forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+    }
+    const leftRail = ['left', 'rail'].includes(document.documentElement.dataset.efNav);
     // The desktop nav is display:none on phones, so the sheet must live on <body>.
     if (fromMobile) {
+      if (menu.parentElement !== document.body) document.body.appendChild(menu);
+    } else if (open && leftRail) {
       if (menu.parentElement !== document.body) document.body.appendChild(menu);
     } else if (menuHost && menu.parentElement !== menuHost) {
       menuHost.appendChild(menu);
     }
     menu.classList.toggle('mobile-sheet', Boolean(fromMobile));
+    menu.classList.toggle('nav-flyout', Boolean(open && !fromMobile && leftRail));
     menu.hidden = !open;
+    if (open && !fromMobile && leftRail && nav) {
+      const rect = nav.getBoundingClientRect();
+      menu.style.left = `${Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, rect.right + 10))}px`;
+      menu.style.top = `${Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, rect.top))}px`;
+    } else if (!open || fromMobile) {
+      menu.style.left = '';
+      menu.style.top = '';
+    }
     nav?.setAttribute('aria-expanded', String(open && !fromMobile));
     mobile?.setAttribute('aria-expanded', String(open && fromMobile));
     if (open) {
@@ -2898,6 +3063,8 @@ async function renderThemesPage() {
   const data = await api('/api/themes');
   const active = data.themes.find((theme) => theme.active);
   const canWrite = state.auth && state.auth.enabled ? Boolean(state.auth.canWrite) : true;
+  const effectsOff = document.documentElement.dataset.efEffects === 'off';
+  const navEntries = data.navigation && Array.isArray(data.navigation.entries) ? data.navigation.entries : DEFAULT_NAV_ENTRIES;
   const sampleCards = (data.samples || []).map((sample) => themeCard({ ...sample, colors: {}, tags: [] }, { sample: true })).join('');
   const installed = (data.themes || []).map((theme) => themeCard(theme)).join('');
   app.innerHTML = `
@@ -2918,9 +3085,36 @@ async function renderThemesPage() {
     <section class="themes-block">
       <div class="themes-block-head">
         <div><p class="ef-eyebrow slash">Now active</p><h2>当前主题</h2></div>
-        ${active ? '<button class="ef-btn ghost" type="button" id="theme-restore-default">恢复默认主题</button>' : ''}
+        <button class="ef-btn ghost" type="button" id="theme-restore-default" ${active ? '' : 'disabled'}>${active ? '恢复默认主题' : '默认主题使用中'}</button>
       </div>
       ${active ? themeCard(active) : '<div class="theme-default-card"><div><strong>默认 · Endfield</strong><p>琥珀信号色 + 纸墨风的原始界面，不受主题包影响。选择一个已安装或示例主题即可切换。</p></div><span class="theme-default-mark">DEFAULT</span></div>'}
+    </section>
+
+    <section class="themes-block" id="theme-preferences">
+      <div class="themes-block-head">
+        <div><p class="ef-eyebrow slash">Navigation / Performance</p><h2>入口与性能</h2></div>
+        <span class="themes-hint">${data.navigationCustom ? '侧边栏入口：已自定义' : '侧边栏入口：跟随主题定义'}</span>
+      </div>
+      <div class="theme-perf-card">
+        <div>
+          <b>关闭主题特效</b>
+          <p>停用主题自定义 JS、视频背景、毛玻璃 / 模糊、过渡与循环动画，保留配色与静态背景。适合安卓 WebView 或低性能设备；设置保存在当前浏览器。</p>
+        </div>
+        <label class="theme-switch">
+          <input type="checkbox" id="theme-effects-off" ${effectsOff ? 'checked' : ''} />
+          <span>${effectsOff ? '已关闭特效' : '关闭特效'}</span>
+        </label>
+      </div>
+      <details class="theme-nav-editor" open>
+        <summary>编辑侧边栏入口（主题 navigation.entries）</summary>
+        <p class="themes-hint">JSON 数组；入口 <code>id</code>：<code>home</code> <code>search</code> <code>files</code> <code>terminal</code> <code>connect</code> <code>themes</code> <code>plugins</code>。<code>visible:false</code> 可隐藏，<code>label</code>/<code>small</code> 可改名，带 <code>children</code> 的对象是分组（例如“其他”）。桌面侧栏与手机底栏同时生效。</p>
+        <textarea id="theme-nav-json" spellcheck="false" aria-label="侧边栏入口 JSON">${esc(JSON.stringify(navEntries, null, 2))}</textarea>
+        <div class="theme-actions">
+          <button class="ef-btn go" type="button" id="theme-nav-save" ${canWrite ? '' : 'disabled'}>保存入口</button>
+          <button class="ef-btn ghost" type="button" id="theme-nav-reset" ${canWrite ? '' : 'disabled'}>恢复主题定义</button>
+          <span class="theme-import-status" id="theme-nav-status" role="status"></span>
+        </div>
+      </details>
     </section>
 
     <section class="themes-block">
@@ -3040,6 +3234,53 @@ function wireThemesPage(active, canWrite) {
   document.getElementById('theme-restore-default')?.addEventListener('click', () => {
     if (!canWrite) return;
     activate('default');
+  });
+  document.getElementById('theme-effects-off')?.addEventListener('change', (event) => {
+    try { localStorage.setItem('efmdThemeEffects', event.target.checked ? 'off' : 'on'); } catch {}
+    toast(event.target.checked ? '主题特效已关闭，正在刷新…' : '主题特效已开启，正在刷新…');
+    setTimeout(() => location.reload(), 200);
+  });
+  const navStatus = document.getElementById('theme-nav-status');
+  const setNavStatus = (text, kind = '') => {
+    if (!navStatus) return;
+    navStatus.textContent = text;
+    navStatus.dataset.kind = kind;
+  };
+  document.getElementById('theme-nav-save')?.addEventListener('click', async () => {
+    if (!canWrite) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(document.getElementById('theme-nav-json').value);
+      if (!Array.isArray(parsed)) throw new Error('需要 JSON 数组');
+    } catch (error) {
+      setNavStatus(error.message || 'JSON 格式不正确', 'err');
+      return;
+    }
+    setNavStatus('正在保存侧边栏入口…');
+    try {
+      await api('/api/themes/navigation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries: parsed }),
+      });
+      setNavStatus('已保存，正在刷新…', 'ok');
+      toast('侧边栏入口已更新');
+      setTimeout(() => location.reload(), 350);
+    } catch (error) {
+      setNavStatus(error.message || '保存失败', 'err');
+      toast(error.message || '保存失败');
+    }
+  });
+  document.getElementById('theme-nav-reset')?.addEventListener('click', async () => {
+    if (!canWrite) return;
+    setNavStatus('正在恢复主题定义的入口…');
+    try {
+      await api('/api/themes/navigation/reset', { method: 'POST' });
+      setNavStatus('已恢复，正在刷新…', 'ok');
+      setTimeout(() => location.reload(), 350);
+    } catch (error) {
+      setNavStatus(error.message || '恢复失败', 'err');
+    }
   });
 
   const importFile = async (file) => {
@@ -3755,10 +3996,15 @@ const viz = {
       ctx.clearRect(0, 0, cssW, cssH);
       if (clearOnly || !this.analyser || !this.data) continue;
       const inverse = canvas.id === 'p-viz';
+      const canvasStyle = getComputedStyle(canvas);
+      // Themes can tune the plotted colour separately from --ef-signal so a
+      // decorative accent never turns into low-contrast pink-on-pink bars.
+      const canvasAccent = canvasStyle.getPropertyValue('--ef-viz-accent').trim() || signal;
+      const canvasInk = canvasStyle.color || 'currentColor';
       if (this.style === 'wave') {
         this.analyser.getByteTimeDomainData(this.waveData);
         ctx.lineWidth = 1.6;
-        ctx.strokeStyle = inverse ? '#f4f4f2' : signal;
+        ctx.strokeStyle = inverse ? '#f4f4f2' : canvasAccent;
         ctx.globalAlpha = inverse ? 0.85 : 0.95;
         ctx.beginPath();
         for (let x = 0; x < cssW; x++) {
@@ -3771,7 +4017,7 @@ const viz = {
         }
         ctx.stroke();
         ctx.globalAlpha = 0.3;
-        ctx.strokeStyle = inverse ? '#f4f4f2' : 'currentColor';
+        ctx.strokeStyle = inverse ? '#f4f4f2' : canvasInk;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, cssH / 2);
@@ -3786,9 +4032,8 @@ const viz = {
         const index = Math.floor(Math.pow(i / bars, 1.7) * (this.data.length * 0.7));
         const value = (this.data[index] / 255) * this.sensitivity;
         const h = Math.max(1, value * (cssH - 2));
-        const inverse = canvas.id === 'p-viz';
-        ctx.fillStyle = i % 8 === 0 ? signal : inverse ? '#f4f4f2' : 'currentColor';
-        ctx.globalAlpha = i % 8 === 0 ? 0.9 : inverse ? 0.5 : 0.42;
+        ctx.fillStyle = i % 8 === 0 ? canvasAccent : inverse ? '#f4f4f2' : canvasInk;
+        ctx.globalAlpha = i % 8 === 0 ? 0.95 : inverse ? 0.5 : canvas.id === 'np-viz' ? 0.66 : 0.42;
         ctx.fillRect(i * barWidth, cssH - h, Math.max(1, barWidth - 1), h);
       }
       ctx.globalAlpha = 1;
@@ -3947,6 +4192,8 @@ async function boot() {
   }
 }
 
+applyThemeNavigation();
+wireThemeNavMenus();
 wireTheme(document);
 wireSd();
 wireNetease();

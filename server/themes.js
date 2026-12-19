@@ -35,6 +35,96 @@ const num = (value, min, max, fallback) => {
 };
 const bool = (value, fallback = false) => (typeof value === 'boolean' ? value : value === 'true' ? true : value === 'false' ? false : fallback);
 
+// Built-in navigation entries.  A theme may reorder, rename, hide or move
+// entries into a group without knowing any front-end markup.
+const NAV_LEAVES = {
+  home: { label: '资料库', small: 'Library' },
+  search: { label: '搜索', small: 'Search' },
+  files: { label: '文件', small: 'Files' },
+  terminal: { label: '莱茵生命终端', small: 'Archive' },
+  connect: { label: '连接', small: 'Status' },
+  themes: { label: '主题', small: 'Themes' },
+  plugins: { label: '插件', small: 'Plugins' },
+};
+const NAV_DEFAULT_CHILDREN = ['terminal', 'connect', 'themes'];
+const NAV_LABEL_MAX = 32;
+const navText = (value, fallback, max = NAV_LABEL_MAX) => str(value, max).replace(/[<>{}]/g, '').trim() || fallback;
+
+export function defaultNavigation() {
+  const leaf = (id) => ({ id, label: NAV_LEAVES[id].label, small: NAV_LEAVES[id].small, visible: true });
+  return {
+    entries: [
+      leaf('home'),
+      leaf('search'),
+      leaf('files'),
+      { id: 'other', label: '其他', small: 'More', visible: true, children: NAV_DEFAULT_CHILDREN.map(leaf) },
+      leaf('plugins'),
+    ],
+  };
+}
+
+/**
+ * Normalize a theme manifest `navigation` value (or an editor payload) into a
+ * small, safe tree.  Unknown ids are dropped and the built-in structure is
+ * returned when nothing valid remains.
+ */
+export function normalizeNavigation(raw) {
+  const source = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray(raw.entries) ? raw.entries : null;
+  if (!source) return defaultNavigation();
+  const out = [];
+  const seen = new Set();
+  const takeLeaf = (spec, { inGroup = false } = {}) => {
+    let id = '';
+    let label = '';
+    let small = '';
+    let visible = true;
+    if (typeof spec === 'string') id = spec;
+    else if (spec && typeof spec === 'object') {
+      id = String(spec.id || '').trim().toLowerCase();
+      label = spec.label;
+      small = spec.small;
+      visible = bool(spec.visible, true);
+    }
+    if (!NAV_LEAVES[id] || seen.has(id)) return null;
+    if (inGroup && id === 'plugins') return null;
+    seen.add(id);
+    const def = NAV_LEAVES[id];
+    return {
+      id,
+      label: navText(label, def.label),
+      small: navText(small, def.small, 24),
+      visible,
+    };
+  };
+  for (const spec of source.slice(0, 24)) {
+    const isGroup = spec && typeof spec === 'object' && !Array.isArray(spec) && (Array.isArray(spec.children) || spec.id === 'other' || spec.type === 'group');
+    if (isGroup) {
+      const id = String(spec.id || 'other').trim().toLowerCase();
+      if (!/^[a-z][a-z0-9_-]{0,23}$/.test(id) || NAV_LEAVES[id] || seen.has(id)) continue;
+      const rawChildren = Array.isArray(spec.children) ? spec.children : id === 'other' ? NAV_DEFAULT_CHILDREN : [];
+      const children = [];
+      for (const child of rawChildren.slice(0, 12)) {
+        const leaf = takeLeaf(child, { inGroup: true });
+        if (leaf) children.push(leaf);
+      }
+      if (!children.length) continue;
+      seen.add(id);
+      out.push({
+        id,
+        label: navText(spec.label, id === 'other' ? '其他' : id),
+        small: navText(spec.small, id === 'other' ? 'More' : '', 24),
+        visible: bool(spec.visible, true),
+        children,
+      });
+    } else {
+      const leaf = takeLeaf(spec);
+      if (leaf) out.push(leaf);
+    }
+  }
+  if (!out.length || !out.some((entry) => entry.visible !== false)) return defaultNavigation();
+  return { entries: out };
+}
+
 function sanitizeCssValue(value, max = 320) {
   const text = str(value, max).replace(/[<>{}]/g, '').replace(/[\r\n]+/g, ' ').replace(/url\(\s*(['"]?)\s*javascript:/gi, 'url($1').trim();
   return text;
@@ -89,6 +179,7 @@ export function normalizeManifest(raw, fallbackId) {
     lyrics: {},
     audio: {},
     video: {},
+    navigation: normalizeNavigation(raw.navigation),
     css: [],
     js: [],
     customCss: str(raw.customCss, MAX_INLINE_BYTES),
@@ -207,6 +298,68 @@ export class ThemeStore {
     return path.join(this.dir, '_active.json');
   }
 
+  _navigationFile() {
+    return path.join(this.dir, '_navigation.json');
+  }
+
+  _readNavigationOverrides() {
+    try {
+      const data = JSON.parse(fs.readFileSync(this._navigationFile(), 'utf8'));
+      return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    } catch {
+      return {};
+    }
+  }
+
+  _writeNavigationOverrides(data) {
+    fs.mkdirSync(this.dir, { recursive: true });
+    fs.writeFileSync(this._navigationFile(), JSON.stringify(data, null, 2) + '\n', 'utf8');
+  }
+
+  /** Navigation defined by the theme package itself (or the default tree). */
+  manifestNavigation(id) {
+    if (!id) return defaultNavigation();
+    const raw = this._readRaw(id);
+    return normalizeNavigation(raw?.navigation);
+  }
+
+  /** Effective navigation: the per-theme editor override wins when present. */
+  navigationFor(id) {
+    const overrides = this._readNavigationOverrides();
+    const override = overrides[id || '_default'];
+    if (override) return normalizeNavigation(override);
+    return this.manifestNavigation(id);
+  }
+
+  hasNavigationOverride(id) {
+    return Boolean(this._readNavigationOverrides()[id || '_default']);
+  }
+
+  setNavigation(id, rawNavigation) {
+    if (id && !this._readRaw(id)) throw new Error('主题不存在');
+    const source = Array.isArray(rawNavigation)
+      ? rawNavigation
+      : rawNavigation && typeof rawNavigation === 'object' && Array.isArray(rawNavigation.entries)
+        ? rawNavigation.entries
+        : null;
+    if (!source || !source.length) throw new Error('导航入口需要是非空数组（entries）');
+    const nav = normalizeNavigation({ entries: source });
+    const overrides = this._readNavigationOverrides();
+    overrides[id || '_default'] = nav;
+    this._writeNavigationOverrides(overrides);
+    return nav;
+  }
+
+  resetNavigation(id) {
+    const overrides = this._readNavigationOverrides();
+    const key = id || '_default';
+    if (Object.prototype.hasOwnProperty.call(overrides, key)) {
+      delete overrides[key];
+      this._writeNavigationOverrides(overrides);
+    }
+    return this.navigationFor(id);
+  }
+
   _readRaw(id) {
     if (!ID_RE.test(String(id || ''))) return null;
     const file = path.join(this.dir, id, 'theme.json');
@@ -220,6 +373,7 @@ export class ThemeStore {
   publicTheme(id) {
     const raw = this._readRaw(id);
     if (!raw) return null;
+    raw.navigation = this.navigationFor(raw.id);
     const base = `/theme-assets/${encodeURIComponent(raw.id)}/`;
     const fileExists = (rel) => {
       if (!rel) return false;
@@ -406,6 +560,12 @@ export class ThemeStore {
       fs.rmSync(temp, { recursive: true, force: true });
       throw error;
     }
+    // A reinstall starts from the package's own navigation definition.
+    const overrides = this._readNavigationOverrides();
+    if (Object.prototype.hasOwnProperty.call(overrides, manifest.id)) {
+      delete overrides[manifest.id];
+      this._writeNavigationOverrides(overrides);
+    }
     return this.publicTheme(manifest.id);
   }
 
@@ -414,6 +574,11 @@ export class ThemeStore {
     const target = path.join(this.dir, id);
     if (!fs.existsSync(target)) throw new Error('主题不存在');
     await fsp.rm(target, { recursive: true, force: true });
+    const overrides = this._readNavigationOverrides();
+    if (Object.prototype.hasOwnProperty.call(overrides, id)) {
+      delete overrides[id];
+      this._writeNavigationOverrides(overrides);
+    }
     if (this.activeId() === id) this.setActive(null);
     return { ok: true };
   }
@@ -432,7 +597,16 @@ export class ThemeStore {
       }
     };
     walk(target);
-    entries['theme.json'] = new Uint8Array(fs.readFileSync(path.join(target, 'theme.json')));
+    const manifestFile = path.join(target, 'theme.json');
+    let manifestBuffer = fs.readFileSync(manifestFile);
+    if (this.hasNavigationOverride(id)) {
+      try {
+        const manifest = JSON.parse(manifestBuffer.toString('utf8'));
+        manifest.navigation = this.navigationFor(id);
+        manifestBuffer = Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+      } catch {}
+    }
+    entries['theme.json'] = new Uint8Array(manifestBuffer);
     const zipped = zipSync(entries, { level: 6 });
     return Buffer.from(zipped);
   }

@@ -608,7 +608,9 @@ APK 构建需要 JDK 17 与 Android SDK 35（build-tools 35、platform 35），�
 ## 接口与扩展
 
 - HTTP 接口文档：[`docs/API.md`](docs/API.md)，机器可读描述在 `/api/openapi.json`。
-- 主题系统：[`docs/THEMES.md`](docs/THEMES.md) — 导入 `.efmdtheme`，自定义配色/字体/背景/导航位置/歌词样式/播放器与视频外观/自定义 CSS·JS；示例主题「下江小春 · 天穹」在 `themes-samples/`，入口 `/themes` 或导航「主题」。
+- 主题系统：[`docs/THEMES.md`](docs/THEMES.md) — 导入 `.efmdtheme`，自定义配色/字体/背景/导航位置/歌词样式/播放器与视频外观/自定义 CSS·JS；还可用 `navigation.entries` 编辑侧边栏 / 手机底栏入口（改名、隐藏、排序、分组），在主题页直接编辑 JSON 入口，或一键关闭主题特效（安卓 WebView 性能模式）。主题页始终可以「恢复默认主题」，坏主题可用 `/?theme=default` 逃生。
+- 示例主题：`themes-samples/koharu-sky`（下江小春 · 天穹）与 `themes-samples/summer-tide`（晴夏 · 潮汐，用户提供的夏日插画），分别打包为 `public/themes-samples/*.efmdtheme`；**所有示例主题都不打包进 APK / Setup**，安装版需手动导入主题包。当前默认导航把「莱茵生命终端」「连接」「主题」收进「其他」分组。
+- 竖屏播放器 / 正在播放修复：主题侧栏偏移只在桌面断点生效，手机播放条不再被挤成窄条；正在播放的封面、标题与笔记区改为正常网格流。横屏短视口下正在播放弹窗压缩并独立滚动，频谱/波形使用对比度更高的 `--ef-viz-accent`，不再粉底粉字。
 - 扩展开法：[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)，把 `.mjs` 放进 `extensions/` 即可挂载到 `/api/ext/<id>`。
 - 插件安装 / 配置 / 导航入口：[`docs/PLUGINS.md`](docs/PLUGINS.md)，本机后台 `http://127.0.0.1:8788`。
 

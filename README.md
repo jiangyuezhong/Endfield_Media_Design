@@ -95,6 +95,8 @@ npm start
 - **加长版 7:50** — `promo/full/index.html`，11 段，中英双语字幕，用真实界面截图逐项讲功能。详见 [promo/full/README.md](promo/full/README.md)。
 - **短版 1:58** — `promo/index.html`，7 章，纯情绪片。详见 [promo/README.md](promo/README.md)。
 
+最新导演脚本（尚未渲染进 `promo/` 播放器）：[《先放一首歌》3:50 版](docs/PROMO_SCRIPT_V2.md)——一首歌的开场 → 00:20 转场 → 同一首歌当 BGM → 用途 / 两个找文件的痛点 / 插件 → 回扣同一首歌；含 144 BPM 原创曲《把灯留着》规格与 60 秒竖屏剪辑表。
+
 要导出成视频，双击 `promo/render/render.cmd`（逐帧渲染 1080p60 + 自动配乐，短版约 9 分钟、加长版约 35 分钟），流程与参数见 [promo/render/RENDER.md](promo/render/RENDER.md)。
 
 ## Windows 一键启动与安装

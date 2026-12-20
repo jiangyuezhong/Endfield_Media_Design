@@ -77,10 +77,20 @@ Rate UI 的歌词 / 天气 / 日程页反复出现**三条相互交错的正弦�
 
 Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接把它做成网页窄列会在横屏（模拟器 1600×900、手机旋转 844×390）里出现“上面大图、下面白卡被截在首屏外”的怪异感觉。因此 `rate-ui` 增加两档横屏布局：
 
-- **横屏电脑 / 平板** `(orientation: landscape) and (max-height: 940px) and (min-width: 900px)`：`.ru-dash` 改用 1120px 两栏 grid；左栏 `WELCOME + 时钟 + 日期 → 白卡 → 状态脚注`，右栏大图拉伸填满；`.ru-board { display: contents }` 让三块参与同一个 grid；隐藏三角箭头。
+- **横屏电脑 / 平板** `(orientation: landscape) and (max-height: 1020px) and (min-width: 900px)`：`.ru-dash` 改用 1120px 两栏 grid；左栏 `WELCOME + 时钟 + 日期 → 白卡 → 状态脚注`，右栏大图拉伸填满；`.ru-board { display: contents }` 让三块参与同一个 grid；隐藏三角箭头。
 - **手机横屏** `(orientation: landscape) and (max-height: 620px) and (min-width: 620px)`：更紧凑的两栏（左栏宽约 60% / 右图 40%），缩小时钟、卡片 padding、封面、tab 与文字；卡片高度约 260px，在 844×390 里完整显示。
 - 短横屏导航：`(orientation: landscape) and (max-height: 620px) and (min-width: 821px)` 下压缩 rail：品牌图标 30px、隐藏英文 small、导航项 2.4rem、隐藏 `net-state`，五项导航 + 语言 / 夜间按钮都在 390px 高度内可达；头栏可滚动兜底。
 - 两档布局都加了顶部 padding 防止 `WELCOME` 顶到页眉线；`overflow-x` 实测为 0。
+
+### 2.3 更新缓存
+
+此前 `/theme-assets/<id>/theme.css`、`theme.js` 以 `Cache-Control: public, max-age=3600` 返回，且 URL 没有版本参数；主题导入后浏览器可能继续使用旧的 CSS / JS 最长一小时，看起来就像“波浪线和横屏修复没生效”。现已修复：
+
+- `ThemeStore.publicTheme()` 给每个主题资源 URL（CSS / JS / 字体 / 背景 / 预览图）追加 `?v=<mtime><size>` 内容时间戳，主题重新保存或导入后 URL 立即改变；
+- CSS / JS 的响应改为 `public, max-age=0, must-revalidate`；图片 / 字体仍可缓存一小时（带版本参数后失效即时）；
+- `/api/theme/boot.js` 本身保持 `no-store`，所以普通刷新即可拿到新的带版本 CSS / JS 链接。
+
+若已经在旧页面里，仍需要刷新一次让 boot script 重新生成带新 `?v=` 的链接；之后修改主题不必再手动清缓存。
 
 ## 3. 动效代码逆向：原始 KLWP 的 374 条动画
 

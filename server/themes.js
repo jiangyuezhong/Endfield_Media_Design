@@ -527,18 +527,32 @@ export class ThemeStore {
         return false;
       }
     };
+    // Theme assets are cached for an hour.  Append a content stamp to every
+    // managed URL so an edited CSS / JS / font / cover invalidates that cache
+    // immediately after save/import, instead of leaving the browser on an old
+    // design until the TTL expires.
+    const versionedAsset = (rel) => {
+      const url = resolveAsset(base, rel);
+      if (!url || !rel || rel.startsWith('/') || /^(https?:)?\/\//i.test(rel) || rel.startsWith('data:')) return url;
+      let stamp = '';
+      try {
+        const stat = fs.statSync(path.join(this.dir, raw.id, rel));
+        stamp = `${Math.trunc(stat.mtimeMs).toString(36)}${stat.size.toString(36)}`;
+      } catch { /* fileExists already filtered missing files; keep plain URL */ }
+      return stamp ? `${url}${url.includes('?') ? '&' : '?'}v=${stamp}` : url;
+    };
     const out = {
       ...raw,
       assetsBase: base,
-      previewUrl: raw.preview ? resolveAsset(base, raw.preview) : '',
-      cssUrls: (raw.css || []).filter(fileExists).map((rel) => resolveAsset(base, rel)),
-      jsUrls: (raw.js || []).filter(fileExists).map((rel) => resolveAsset(base, rel)),
-      fonts: (raw.fonts || []).filter((font) => fileExists(font.src)).map((font) => ({ ...font, url: resolveAsset(base, font.src) })),
+      previewUrl: raw.preview ? versionedAsset(raw.preview) : '',
+      cssUrls: (raw.css || []).filter(fileExists).map(versionedAsset),
+      jsUrls: (raw.js || []).filter(fileExists).map(versionedAsset),
+      fonts: (raw.fonts || []).filter((font) => fileExists(font.src)).map((font) => ({ ...font, url: versionedAsset(font.src) })),
     };
     out.background = {
       ...raw.background,
-      imageUrl: fileExists(raw.background?.image) ? resolveAsset(base, raw.background.image) : '',
-      videoUrl: fileExists(raw.background?.video) ? resolveAsset(base, raw.background.video) : '',
+      imageUrl: fileExists(raw.background?.image) ? versionedAsset(raw.background.image) : '',
+      videoUrl: fileExists(raw.background?.video) ? versionedAsset(raw.background.video) : '',
     };
     return out;
   }
@@ -810,7 +824,7 @@ export class ThemeStore {
       if (!abs.startsWith(path.resolve(base) + path.sep)) return res.status(404).end();
       fs.stat(abs, (error, stat) => {
         if (error || !stat.isFile()) return res.status(404).end();
-        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.setHeader('Cache-Control', ext === '.css' || ext === '.js' ? 'public, max-age=0, must-revalidate' : 'public, max-age=3600');
         res.setHeader('X-Content-Type-Options', 'nosniff');
         if (ext === '.svg') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
         // Do NOT pass `next` straight to sendFile: it fires after the response

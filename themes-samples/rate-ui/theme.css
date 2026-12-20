@@ -596,7 +596,7 @@ html[data-ef-theme='rate-ui'] .te-preview-bar { background: var(--ru-card-soft);
   .ru-chip { font-size: 0.48rem; padding: 0.22rem 0.34rem; }
 }
 /* landscape laptops / tablets: put the clock + card on the left and the feature image on the right */
-@media (orientation: landscape) and (max-height: 940px) and (min-width: 900px) {
+@media (orientation: landscape) and (max-height: 1020px) and (min-width: 900px) {
   .ru-dash {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);

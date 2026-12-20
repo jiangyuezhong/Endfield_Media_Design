@@ -417,12 +417,14 @@
       return;
     }
     if (dialog.getAttribute('data-ru-np') !== '1') dialog.setAttribute('data-ru-np', '1');
-    const art = document.getElementById('np-art')?.getAttribute('src') || '';
-    if (art) {
-      const artUrl = `url("${art.replace(/"/g, '%22')}")`;
-      if (dialog.style.getPropertyValue('--ru-np-art') !== artUrl) dialog.style.setProperty('--ru-np-art', artUrl);
-    } else if (dialog.style.getPropertyValue('--ru-np-art')) {
-      dialog.style.removeProperty('--ru-np-art');
+    const right = dialog.querySelector('.np-right');
+    if (right && !right.querySelector(':scope > .ru-np-wave')) {
+      const divider = document.createElement('div');
+      divider.className = 'ru-np-wave';
+      divider.setAttribute('aria-hidden', 'true');
+      divider.innerHTML = WAVE_SVG;
+      const viz = right.querySelector('.np-viz-wrap');
+      right.insertBefore(divider, viz || right.firstChild);
     }
     const lyrics = dialog.querySelector('#np-lyrics');
     if (!lyrics) return;

@@ -104,7 +104,7 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 
 原版 Rate UI 的歌词页不是 EFMD 原先的“左封面信息 + 右歌词列表”白色模态框，而是：
 
-1. 全屏的模糊专辑封面 ground（封面主色被拉到铺满）；
+1. 弹出窗口内的模糊专辑封面 ground（封面主色被拉到铺满整个弹窗底色）；
 2. 顶部一张白色媒体卡：方形封面在左，曲名蓝色大字，艺人 chip；
 3. 巨大、左对齐的歌词行；当前行横贯整行的浅色半透明带 + 左侧强调色竖条 + 三条穿行的波浪线；
 4. 后面的歌词行逐行变淡并 blur，前面的行略暗但清晰；
@@ -112,12 +112,21 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 
 `rate-ui` 的移植做法：
 
-- **背景**：`decorateNowPlaying()` 读取 `#np-art` 当前 src，写入 `dialog#nowplaying` 的 `--ru-np-art`；`.np-shell::before` 全屏 cover + `blur(62px) saturate(1.35) brightness(.78)`，`.np-shell::after` 压暗渐变保证白字可读。
+- **背景**：`decorateNowPlaying()` 读取 `#np-art` 当前 src，写入 `dialog#nowplaying` 的 `--ru-np-art`；`.np-shell::before` 在弹窗内部铺满 cover + `blur(62px) saturate(1.35) brightness(.78)`，`.np-shell::after` 压暗渐变保证白字可读。
 - **白色媒体卡**：`.np-left` 变成 `min(100%,780px)` 白色 card；封面方形白边、蓝色标题、灰色 artist chip、底部蓝色短横线；`.np-facts` / `.np-notes` / `.np-viz-wrap` / `.np-lyrics-head` 在歌词页隐藏。
 - **歌词排版**：`.lyric-line` 用 `clamp(1.55rem,4.2vw,3.05rem)` 800 字重、左对齐 `padding-left: clamp(1rem,7vw,6rem)`；当前行整行浅色带 + 左侧 `--ef-signal` 竖条，`color/–webkit-text-fill-color` 强制不透明白（覆盖 karaoke 渐变把 text-fill 设为 transparent 的规则）。
 - **前后行淡化**：`[aria-current] ~ .lyric-line` 逐级 0.7 / 0.46 / 0.27 / 0.14 / 0.06 并逐级 `blur(0.5→3.6px)`；` :has(~ [aria-current])` 给当前行之前的词 0.55 透明度。
 - **当前行波浪**：主题 JS 每次 `aria-current` 变化时，给当前 `.lyric-line` 追加一个 `span.ru-lyric-wave`（复用 `WAVE_SVG`），`z-index:-1` + `isolation:isolate` 让它压在文字下面、背景带上；13s 无缝滚动。`MutationObserver` 监听 dialog 的 open / aria-current / src 变化；切换歌词自动搬移波浪，不留下重复节点。
 - 手机竖屏用 `clamp(1.32rem,6.4vw,2rem)`、封面 5.2rem；短横屏用更小的行高、3px 竖条、`.np-head` 隐藏标题只留下载 / 关闭；所有尺寸都无横向溢出。
+
+### 2.6 弹出窗口容器（保留歌词效果）
+
+按反馈把已改成 100vw×100dvh 全屏的播放歌词页改回居中弹出窗口，同时**保留 2.5 的所有内部效果**：
+
+- `dialog#nowplaying`：`position:fixed; inset:0; margin:auto`；桌面 `width:min(1180px, calc(100vw - 2rem))`、`height:min(820px, calc(100dvh - 1.5rem))`；`max-width:none; max-height:none`，保留直角、`1px solid var(--ru-line)` 边框与 `0 40px 130px` 阴影；
+- `::backdrop`：`rgb(6 8 13 / .58)` + `blur(9px) saturate(.9)`，让弹窗后面的页面仍可见且明显退后；
+- 弹窗内部继续显示：模糊专辑封面 ground、白色媒体卡、大号左对齐歌词、当前行高亮带 + 强调竖条 + 流动波浪、后续行淡出模糊；
+- 实测桌面 1440×1000：`x=130, y=90, 1180×820`；手机 390×844：`x=16, y=12, 358×820`；手机横屏 844×390：`x=16, y=12, 812×366`，均居中、无横向溢出。
 
 ## 3. 动效代码逆向：原始 KLWP 的 374 条动画
 

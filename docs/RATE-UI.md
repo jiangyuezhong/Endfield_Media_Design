@@ -66,11 +66,11 @@ EFMD 是网页，不是手机桌面：Rate UI 原版没有浏览器导航与文�
 
 ### 2.1 标志性波浪线
 
-Rate UI 的歌词 / 天气 / 日程页反复出现**三条相互交错的正弦曲线**（主蓝线 + 淡蓝回声线）作为分隔与强调。移植主题把它重建成可复用的内联 SVG：`WAVE_SVG`（`viewBox="0 0 600 56"`，三条 `C/S` 曲线相位交错），不依赖原主题位图。
+Rate UI 的歌词 / 天气 / 日程页反复出现**三条相互交错的正弦曲线**（主蓝线 + 淡蓝回声线）作为分隔与强调。移植主题把它重建成可复用的内联 SVG：`WAVE_SVG`（`viewBox="0 0 1200 56"`，三条相位交错的采样正弦 path），不依赖原主题位图。
 
 - 首页：白色媒体卡的 NOW 区与 `EVENT / WEATHER` 之间固定一条 `.ru-wave-card`（30px 高，线路宽 2px / 1.3px / 1px，主色 `--ef-signal`）。
 - 其他页面：`ensurePageWaves()` 在文件夹统计 `.collection-fields`、文件页 `.files-head`、搜索页 `.page-head`、主题页 `.themes-hero` 后插入 `.ru-page-wave`（52px 高）。
-- 主题动效：`.ru-wave-svg` 有 13s 的 `ru-wave-sway` 轻微横移；关闭特效 / `prefers-reduced-motion` 时停止。
+- 主题动效：`wavePath()` 采样 1200 个单位（两个 600 单位周期 tile，周期 300）；`.ru-wave-svg` 宽度 200%，`ru-wave-flow` 以 linear 18s 把整条波形 `translateX(0 → -50%)`，循环无缝滚动（歌词选中条内 13s）。关闭特效 / `prefers-reduced-motion` 时停止。
 - 深色模式自动继承 `--ef-signal`（酸黄），不再固定蓝色。
 
 ### 2.2 横屏排版
@@ -99,6 +99,25 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 - 之前 `.site-head button:not(.pbtn)` 通用按钮规则误伤了 `.nav-trigger`（“更多” / 插件按钮）：它们被改成 mono 字体、`.62rem`、墨色，和旁边的链接不是同一套字体。现在该规则排除了 `.nav-trigger`，并增加通用 `.main-nav .nav-trigger` 字体规则；浮动 / 顶部导航下“更多”与其它导航项同为 Saira Variable 700 / 15px / 次级墨色。
 - `.lang-picker` 包装层与内部 `<select>` 之前使用 `color-mix(…74%, transparent)` / transparent，浮动玻璃头的背景会透出来；现改为实底 `var(--ru-card)`（浅色白、深色 `#15171d`），hover 边框不再影响可读性，下拉 `option` 也用同一实底。
 - 此次只替换已安装主题的 `theme.css`（保留用户保存的 `layout.nav = floating`），没有用默认 manifest 覆盖用户的定制；样例主题默认仍是 rail。
+
+### 2.5 播放界面：Rate UI 歌词视图
+
+原版 Rate UI 的歌词页不是 EFMD 原先的“左封面信息 + 右歌词列表”白色模态框，而是：
+
+1. 全屏的模糊专辑封面 ground（封面主色被拉到铺满）；
+2. 顶部一张白色媒体卡：方形封面在左，曲名蓝色大字，艺人 chip；
+3. 巨大、左对齐的歌词行；当前行横贯整行的浅色半透明带 + 左侧强调色竖条 + 三条穿行的波浪线；
+4. 后面的歌词行逐行变淡并 blur，前面的行略暗但清晰；
+5. 没有频谱 / 笔记侧栏挡在歌词前面（它们仍在 DOM，只是这个主题的歌词视图隐藏）。
+
+`rate-ui` 的移植做法：
+
+- **背景**：`decorateNowPlaying()` 读取 `#np-art` 当前 src，写入 `dialog#nowplaying` 的 `--ru-np-art`；`.np-shell::before` 全屏 cover + `blur(62px) saturate(1.35) brightness(.78)`，`.np-shell::after` 压暗渐变保证白字可读。
+- **白色媒体卡**：`.np-left` 变成 `min(100%,780px)` 白色 card；封面方形白边、蓝色标题、灰色 artist chip、底部蓝色短横线；`.np-facts` / `.np-notes` / `.np-viz-wrap` / `.np-lyrics-head` 在歌词页隐藏。
+- **歌词排版**：`.lyric-line` 用 `clamp(1.55rem,4.2vw,3.05rem)` 800 字重、左对齐 `padding-left: clamp(1rem,7vw,6rem)`；当前行整行浅色带 + 左侧 `--ef-signal` 竖条，`color/–webkit-text-fill-color` 强制不透明白（覆盖 karaoke 渐变把 text-fill 设为 transparent 的规则）。
+- **前后行淡化**：`[aria-current] ~ .lyric-line` 逐级 0.7 / 0.46 / 0.27 / 0.14 / 0.06 并逐级 `blur(0.5→3.6px)`；` :has(~ [aria-current])` 给当前行之前的词 0.55 透明度。
+- **当前行波浪**：主题 JS 每次 `aria-current` 变化时，给当前 `.lyric-line` 追加一个 `span.ru-lyric-wave`（复用 `WAVE_SVG`），`z-index:-1` + `isolation:isolate` 让它压在文字下面、背景带上；13s 无缝滚动。`MutationObserver` 监听 dialog 的 open / aria-current / src 变化；切换歌词自动搬移波浪，不留下重复节点。
+- 手机竖屏用 `clamp(1.32rem,6.4vw,2rem)`、封面 5.2rem；短横屏用更小的行高、3px 竖条、`.np-head` 隐藏标题只留下载 / 关闭；所有尺寸都无横向溢出。
 
 ## 3. 动效代码逆向：原始 KLWP 的 374 条动画
 
@@ -215,6 +234,8 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 - 波浪线：首页 `.ru-wave-card` 1 条、内含 3 条 SVG path；`/folder`、`/files`、`/search`、`/themes` 各正确插入 1 条 `.ru-page-wave`（前一兄弟分别为 `.collection-fields` / `.files-head` / `.page-head` / `.themes-hero`），无横向溢出。
 - 横屏：1440×850、模拟器等效 1600×900 为两栏，左栏时钟 + 卡片 + 状态、右栏大图，`display:grid` 且无横向溢出；844×390 手机横屏左栏 398px 卡片高 261px、右图 274×366、底部 378px 仍在 390px 视口内；短横屏 rail 压缩后导航 / 语言 / 夜间按钮都可见。
 - 浮动导航回归（用户保存的 `layout.nav=floating`，1920×960）：`更多` 触发器与 `首页` 链接 computed fontFamily 均为 `Saira Variable, MiSans, …`、fontSize 15px、fontWeight 700；语言 `.lang-picker` 与 `<select>` 的 computed background 均为 `rgb(255,255,255)`（不透明），下拉 option 实底；横屏 `display:grid` 与 `.ru-wave-card` 仍生效；无 pageerror / 无横向溢出。
+- 波浪流动：`.ru-wave-card .ru-wave-svg` 的 computed `animationName` 为 `ru-wave-flow`，1.2s 内 transform 从 `matrix(...,-70.08,0)` 变为 `matrix(...,-112.14,0)`；当前歌词内 `.ru-lyric-wave .ru-wave-svg` 同样 `ru-wave-flow`（13s）。不再是原先几乎不可见的 ±1.2% sway。
+- Rate UI 歌词页：从 `/folder/04 观测站电台` 播放并打开 `#player-art-btn` 后，dialog `data-ru-np=1`、`--ru-np-art` 写入封面 `/api/art/...`；当前歌词 `-webkit-text-fill-color` 为 `rgb(255,255,255)`、`background-clip: border-box`、`animationName: none`（不再被 karaoke 设成透明）；`.ru-lyric-wave` 1 个；后续行 opacity 0.7 / 0.46 / 0.27 / 0.14 / 0.06；桌面 1440×1000、手机 390×844、横屏 844×390 对话框均无横向溢出 / 无 pageerror。
 - 播放：从 `/folder/04 观测站电台` 点击曲目 → SPA 回首页，卡片标题 `无人值守`、作者 `观测站`、封面 `/api/art/...`、进度 `00:03 / 00:47`、`NOW PLAYING`；底部真实播放器保留且隐藏原频谱条避免遮挡。
 - 路由 / 滚动：`#app.ru-route-in` 生效后 820ms 移除；文件夹页 4 张照片依次 `ru-reveal`，滚动后全部显示；无 `pageerror` / console error。
 - 移动端 390×844：无横向溢出，时钟 / 卡片 / 图片 358px 宽自适应；底部 tabbar 正常。
@@ -237,3 +258,9 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 ![Rate UI 移植 · 横屏两栏](screens/375-rate-ui-landscape.png)
 
 ![Rate UI 移植 · 手机横屏](screens/376-rate-ui-phone-landscape.png)
+
+![Rate UI 移植 · 播放界面歌词](screens/377-rate-ui-lyrics.png)
+
+![Rate UI 移植 · 手机歌词](screens/378-rate-ui-lyrics-mobile.png)
+
+![Rate UI 移植 · 横屏歌词](screens/379-rate-ui-lyrics-landscape.png)

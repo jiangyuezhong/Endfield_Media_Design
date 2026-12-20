@@ -10,14 +10,24 @@
   if (!api) return;
   const root = document.documentElement;
   const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+  function wavePath(phase, amplitude) {
+    const points = [];
+    // 1200 units = two identical 600-unit tiles. Translating the SVG by -50%
+    // therefore loops seamlessly while the sine crest appears to travel.
+    for (let x = 0; x <= 1200; x += 4) {
+      const y = 28 + amplitude * Math.sin((x / 300) * Math.PI * 2 + phase);
+      points.push(`${x === 0 ? 'M' : 'L'}${x.toFixed(0)} ${y.toFixed(1)}`);
+    }
+    return points.join(' ');
+  }
   const WAVE_SVG = [
-    '<svg class="ru-wave-svg" viewBox="0 0 600 56" preserveAspectRatio="none" aria-hidden="true">',
-    '<path class="ru-wave-third" d="M0 28 C 50 52 70 52 120 28 S 190 4 240 28 S 310 52 360 28 S 430 4 480 28 S 550 52 600 28"/>',
-    '<path class="ru-wave-main" d="M0 28 C 50 4 70 4 120 28 S 190 52 240 28 S 310 4 360 28 S 430 52 480 28 S 550 4 600 28"/>',
-    '<path class="ru-wave-second" d="M0 28 C 50 48 70 48 120 28 S 190 8 240 28 S 310 48 360 28 S 430 8 480 28 S 550 48 600 28"/>',
+    '<svg class="ru-wave-svg" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">',
+    `<path class="ru-wave-third" d="${wavePath(Math.PI, 12)}"/>`,
+    `<path class="ru-wave-main" d="${wavePath(0, 18)}"/>`,
+    `<path class="ru-wave-second" d="${wavePath(Math.PI * 0.55, 15)}"/>`,
     '</svg>',
   ].join('');
-  const state = { timer: 0, decorateTimer: 0, revealTimer: 0, routeTimer: 0, battery: null };
+  const state = { timer: 0, decorateTimer: 0, revealTimer: 0, routeTimer: 0, npTimer: 0, battery: null };
   const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const pad = (n) => String(Math.floor(n)).padStart(2, '0');
   const fmtTime = (seconds) => {
@@ -399,6 +409,41 @@
     state.decorateTimer = window.setTimeout(decorate, 70);
   }
 
+  function decorateNowPlaying() {
+    const dialog = document.getElementById('nowplaying');
+    if (!dialog) return;
+    if (!dialog.open) {
+      if (dialog.hasAttribute('data-ru-np')) dialog.removeAttribute('data-ru-np');
+      return;
+    }
+    if (dialog.getAttribute('data-ru-np') !== '1') dialog.setAttribute('data-ru-np', '1');
+    const art = document.getElementById('np-art')?.getAttribute('src') || '';
+    if (art) {
+      const artUrl = `url("${art.replace(/"/g, '%22')}")`;
+      if (dialog.style.getPropertyValue('--ru-np-art') !== artUrl) dialog.style.setProperty('--ru-np-art', artUrl);
+    } else if (dialog.style.getPropertyValue('--ru-np-art')) {
+      dialog.style.removeProperty('--ru-np-art');
+    }
+    const lyrics = dialog.querySelector('#np-lyrics');
+    if (!lyrics) return;
+    const active = lyrics.querySelector('.lyric-line[aria-current="true"]');
+    lyrics.querySelectorAll('.ru-lyric-wave').forEach((wave) => {
+      if (wave.parentElement !== active) wave.remove();
+    });
+    if (active && !active.querySelector(':scope > .ru-lyric-wave')) {
+      const wave = document.createElement('span');
+      wave.className = 'ru-lyric-wave';
+      wave.setAttribute('aria-hidden', 'true');
+      wave.innerHTML = WAVE_SVG;
+      active.appendChild(wave);
+    }
+  }
+
+  function scheduleNowPlaying() {
+    window.clearTimeout(state.npTimer);
+    state.npTimer = window.setTimeout(decorateNowPlaying, 30);
+  }
+
   function boot() {
     ensureAmbient();
     decorate();
@@ -422,6 +467,11 @@
     if (audio) ['play', 'pause', 'timeupdate', 'loadedmetadata', 'ended', 'durationchange'].forEach((event) => audio.addEventListener(event, () => updateNow()));
     const player = document.getElementById('player');
     if (player && window.MutationObserver) new MutationObserver(() => updateNow()).observe(player, { attributes: true, subtree: true, childList: true, characterData: true });
+    decorateNowPlaying();
+    const nowplaying = document.getElementById('nowplaying');
+    if (nowplaying && window.MutationObserver) {
+      new MutationObserver(scheduleNowPlaying).observe(nowplaying, { attributes: true, subtree: true, childList: true, characterData: true });
+    }
     window.clearInterval(state.timer);
     state.timer = window.setInterval(() => { updateClock(); updateNow(); updateBattery(); }, 500);
     window.__RATE_UI_THEME__ = { id: api.id, ready: true, version: '1.0.0', refresh: scheduleDecorate, state };

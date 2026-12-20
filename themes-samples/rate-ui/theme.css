@@ -319,6 +319,19 @@ html[data-ef-theme='rate-ui'][data-theme='dark'] .ru-card::before { opacity: 0.2
 .ru-scroll-track { display: block; width: 150px; height: 4px; background: var(--ru-progress); overflow: hidden; }
 .ru-scroll-track i { display: block; width: 3%; height: 100%; background: var(--ef-signal); transition: width 0.12s linear; }
 
+/* ---------- signature waves (Rate UI lyric / weather / event pages) ---------- */
+.ru-wave-band { width: 100%; line-height: 0; overflow: hidden; color: var(--ef-signal); pointer-events: none; }
+.ru-wave-svg { display: block; width: 100%; height: 42px; overflow: visible; animation: ru-wave-sway 13s ease-in-out infinite alternate; }
+.ru-wave-main, .ru-wave-second, .ru-wave-third { fill: none; stroke: currentColor; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ru-wave-main { stroke-width: 2; opacity: 0.92; }
+.ru-wave-second { stroke-width: 1.3; opacity: 0.58; }
+.ru-wave-third { stroke-width: 1; opacity: 0.24; }
+.ru-wave-card { margin: 0.55rem 0 0.15rem; }
+.ru-wave-card .ru-wave-svg { height: 30px; }
+.ru-page-wave { margin: 0.15rem 0 1rem; }
+.ru-page-wave .ru-wave-svg { height: 52px; }
+.ru-collection .ru-page-wave { margin-top: 0.25rem; }
+
 /* when the theme runtime has built the Rate board, the native hero becomes the hidden data source */
 html[data-ef-theme='rate-ui'].ru-ready .hero { display: none !important; }
 
@@ -537,6 +550,10 @@ html[data-ef-theme='rate-ui'] .te-preview-bar { background: var(--ru-card-soft);
   from { transform: translate3d(0, 6%, 0) scale(0.95); }
   to { transform: translate3d(-8%, -7%, 0) scale(1.14); }
 }
+@keyframes ru-wave-sway {
+  from { transform: translateX(-1.2%); }
+  to { transform: translateX(1.2%); }
+}
 
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
@@ -578,8 +595,97 @@ html[data-ef-theme='rate-ui'] .te-preview-bar { background: var(--ru-card-soft);
   .ru-card-status { font-size: 0.47rem; }
   .ru-chip { font-size: 0.48rem; padding: 0.22rem 0.34rem; }
 }
+/* landscape laptops / tablets: put the clock + card on the left and the feature image on the right */
+@media (orientation: landscape) and (max-height: 940px) and (min-width: 900px) {
+  .ru-dash {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+    grid-template-areas: 'head feature' 'card feature' 'foot feature';
+    column-gap: clamp(1rem, 2.4vw, 1.8rem);
+    width: min(100%, 1120px);
+    padding-top: 0.55rem;
+    align-items: start;
+  }
+  .ru-dash-head { grid-area: head; width: 100%; margin: 0; padding: 0.1rem 0 0.65rem; }
+  .ru-board { display: contents; }
+  .ru-feature { grid-area: feature; width: 100%; aspect-ratio: auto; min-height: 420px; max-height: 640px; align-self: stretch; }
+  .ru-card { grid-area: card; width: 100%; margin: 0; }
+  .ru-caret { display: none; }
+  .ru-dash-foot { grid-area: foot; width: 100%; margin-top: 0.65rem; }
+  .ru-time { font-size: clamp(3.4rem, 7.4vw, 5.2rem); }
+  .ru-panes { min-height: 10.3rem; }
+  .ru-now-cover { top: -4.8rem; width: clamp(5rem, 8vw, 6.5rem); }
+}
+/* phone in landscape: compact two-column board, never a giant narrow portrait column */
+@media (orientation: landscape) and (max-height: 620px) and (min-width: 620px) {
+  .ru-dash {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 40%);
+    grid-template-areas: 'head feature' 'card feature' 'foot feature';
+    column-gap: 0.8rem;
+    width: 100%;
+    margin-bottom: 0.8rem;
+    padding-top: 0.55rem;
+    align-items: start;
+  }
+  .ru-dash-head { grid-area: head; width: 100%; margin: 0; padding: 0 0 0.35rem; }
+  .ru-board { display: contents; }
+  .ru-feature { grid-area: feature; width: 100%; aspect-ratio: auto; min-height: 260px; max-height: none; align-self: stretch; }
+  .ru-card { grid-area: card; width: 100%; margin: 0; padding: 0.55rem 0.7rem 0.5rem; }
+  .ru-caret { display: none; }
+  .ru-dash-foot { grid-area: foot; width: 100%; margin-top: 0.35rem; }
+  .ru-time { font-size: clamp(2.8rem, 7.4vw, 4rem); margin: 0.15rem 0; }
+  .ru-welcome { font-size: 0.6rem; }
+  .ru-date { font-size: 0.78rem; }
+  .ru-mark { width: 40px; height: 40px; }
+  .ru-tabs { top: 0.45rem; left: 0.7rem; gap: 0.2rem; }
+  .ru-tabs button { width: 1.7rem; height: 1.7rem; font-size: 0.44rem; }
+  .ru-panes { padding-top: 1.92rem; min-height: 9.3rem; }
+  .ru-now { min-height: 6.2rem; padding-right: 5.4rem; }
+  .ru-now-cover { width: 4.2rem; top: -3.4rem; right: 0; }
+  .ru-now-title { font-size: 1.15rem; }
+  .ru-now-artist { font-size: 0.52rem; padding: 0.2rem 0.3rem; }
+  .ru-now-time { margin-top: 0.35rem; font-size: 0.56rem; }
+  .ru-stat-grid b { font-size: 1.25rem; }
+  .ru-meta { margin-top: 0.3rem; padding-top: 0.3rem; }
+  .ru-meta-copy p { margin: 0.1rem 0; gap: 0.4rem; font-size: 0.62rem; }
+  .ru-meta-copy p b { max-width: 11rem; }
+  .ru-icon-links a { width: 1.8rem; height: 1.8rem; }
+  .ru-card-foot { margin-top: 0.3rem; padding-top: 0.3rem; }
+  .ru-chip { font-size: 0.42rem; padding: 0.18rem 0.28rem; }
+  .ru-card-status { font-size: 0.42rem; }
+  .ru-wave-card { margin: 0.28rem 0 0.12rem; }
+  .ru-wave-card .ru-wave-svg { height: 22px; }
+  .ru-dash-foot .ru-scroll-track { width: 100px; }
+}
+/* short landscape rail: keep the five main entries reachable without a tall sidebar */
+@media (orientation: landscape) and (max-height: 620px) and (min-width: 821px) {
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .site-head {
+    gap: 0.18rem;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .site-head::-webkit-scrollbar { display: none; }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .brand-seal,
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .brand-seal img { width: 30px; height: 30px; }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .main-nav { gap: 0.1rem; }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .main-nav > a,
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .main-nav .nav-trigger {
+    min-height: 2.4rem;
+    padding: 0.18rem 0.1rem;
+    font-size: 0.58rem;
+  }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .main-nav > a small,
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .main-nav .nav-trigger small { display: none; }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .head-util { gap: 0.2rem; padding-top: 0.2rem; }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .head-util .net-state { display: none; }
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .head-util select,
+  html[data-ef-theme='rate-ui'][data-ef-nav='rail'] .theme-btn { min-height: 1.6rem; padding: 0.2rem 0.24rem; font-size: 0.5rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ru-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
   #app.ru-route-in { animation: none !important; }
-  .ru-now-cover, .ru-live-dot, #ru-ambient .ru-blob { animation: none !important; }
+  .ru-now-cover, .ru-live-dot, .ru-wave-svg, #ru-ambient .ru-blob { animation: none !important; }
 }

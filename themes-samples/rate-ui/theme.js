@@ -10,6 +10,13 @@
   if (!api) return;
   const root = document.documentElement;
   const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+  const WAVE_SVG = [
+    '<svg class="ru-wave-svg" viewBox="0 0 600 56" preserveAspectRatio="none" aria-hidden="true">',
+    '<path class="ru-wave-third" d="M0 28 C 50 52 70 52 120 28 S 190 4 240 28 S 310 52 360 28 S 430 4 480 28 S 550 52 600 28"/>',
+    '<path class="ru-wave-main" d="M0 28 C 50 4 70 4 120 28 S 190 52 240 28 S 310 4 360 28 S 430 52 480 28 S 550 4 600 28"/>',
+    '<path class="ru-wave-second" d="M0 28 C 50 48 70 48 120 28 S 190 8 240 28 S 310 48 360 28 S 430 8 480 28 S 550 48 600 28"/>',
+    '</svg>',
+  ].join('');
   const state = { timer: 0, decorateTimer: 0, revealTimer: 0, routeTimer: 0, battery: null };
   const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const pad = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -97,6 +104,7 @@
       '        </div>',
       '      </div>',
       '    </div>',
+      '    <div class="ru-wave-band ru-wave-card" aria-hidden="true">' + WAVE_SVG + '</div>',
       '    <div class="ru-meta">',
       '      <div class="ru-meta-copy">',
       '        <p><span>EVENT</span><b data-ru-event>最新归档</b></p>',
@@ -274,6 +282,7 @@
     let section = document.querySelector('#app .ru-dash');
     if (!hero) {
       root.classList.remove('ru-ready');
+      ensurePageWaves();
       wireReveal();
       return;
     }
@@ -287,9 +296,27 @@
     } else if (!section.dataset.ruWired) wireDashboard(section);
     root.classList.add('ru-ready');
     syncDashboard(section, hero);
+    ensurePageWaves();
     updateClock();
     updateScrollProgress();
     wireReveal();
+  }
+
+  function ensurePageWaves() {
+    if (document.querySelector('#app .ru-dash')) return;
+    const anchors = ['#app .collection-fields', '#app .collection-title-row', '#app .files-head', '#app .page-head', '#app .themes-hero'];
+    let anchor = null;
+    for (const selector of anchors) {
+      anchor = document.querySelector(selector);
+      if (anchor) break;
+    }
+    if (!anchor) return;
+    if (anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('ru-page-wave')) return;
+    const band = document.createElement('div');
+    band.className = 'ru-wave-band ru-page-wave';
+    band.setAttribute('aria-hidden', 'true');
+    band.innerHTML = WAVE_SVG;
+    anchor.insertAdjacentElement('afterend', band);
   }
 
   let revealObserver = null;

@@ -64,6 +64,24 @@ EFMD 是网页，不是手机桌面：Rate UI 原版没有浏览器导航与文�
 - 其他页面（文件夹、文件、主题、编辑器、播放器、弹窗）套同一 token 与表面质感，不复制另一套业务 DOM；
 - 原版天气、日历、节假日、在线评论 API **没有移植**，替换为 EFMD 真实数据：最新归档文件夹、在线状态、文件夹 / 图像 / 曲目统计、是否正在播放、播放进度、电池百分比（Battery Status API；无 API 时显示 LOCAL）。
 
+### 2.1 标志性波浪线
+
+Rate UI 的歌词 / 天气 / 日程页反复出现**三条相互交错的正弦曲线**（主蓝线 + 淡蓝回声线）作为分隔与强调。移植主题把它重建成可复用的内联 SVG：`WAVE_SVG`（`viewBox="0 0 600 56"`，三条 `C/S` 曲线相位交错），不依赖原主题位图。
+
+- 首页：白色媒体卡的 NOW 区与 `EVENT / WEATHER` 之间固定一条 `.ru-wave-card`（30px 高，线路宽 2px / 1.3px / 1px，主色 `--ef-signal`）。
+- 其他页面：`ensurePageWaves()` 在文件夹统计 `.collection-fields`、文件页 `.files-head`、搜索页 `.page-head`、主题页 `.themes-hero` 后插入 `.ru-page-wave`（52px 高）。
+- 主题动效：`.ru-wave-svg` 有 13s 的 `ru-wave-sway` 轻微横移；关闭特效 / `prefers-reduced-motion` 时停止。
+- 深色模式自动继承 `--ef-signal`（酸黄），不再固定蓝色。
+
+### 2.2 横屏排版
+
+Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接把它做成网页窄列会在横屏（模拟器 1600×900、手机旋转 844×390）里出现“上面大图、下面白卡被截在首屏外”的怪异感觉。因此 `rate-ui` 增加两档横屏布局：
+
+- **横屏电脑 / 平板** `(orientation: landscape) and (max-height: 940px) and (min-width: 900px)`：`.ru-dash` 改用 1120px 两栏 grid；左栏 `WELCOME + 时钟 + 日期 → 白卡 → 状态脚注`，右栏大图拉伸填满；`.ru-board { display: contents }` 让三块参与同一个 grid；隐藏三角箭头。
+- **手机横屏** `(orientation: landscape) and (max-height: 620px) and (min-width: 620px)`：更紧凑的两栏（左栏宽约 60% / 右图 40%），缩小时钟、卡片 padding、封面、tab 与文字；卡片高度约 260px，在 844×390 里完整显示。
+- 短横屏导航：`(orientation: landscape) and (max-height: 620px) and (min-width: 821px)` 下压缩 rail：品牌图标 30px、隐藏英文 small、导航项 2.4rem、隐藏 `net-state`，五项导航 + 语言 / 夜间按钮都在 390px 高度内可达；头栏可滚动兜底。
+- 两档布局都加了顶部 padding 防止 `WELCOME` 顶到页眉线；`overflow-x` 实测为 0。
+
 ## 3. 动效代码逆向：原始 KLWP 的 374 条动画
 
 ### 3.1 状态切换（`动画` 全局变量）
@@ -176,6 +194,8 @@ EFMD 是网页，不是手机桌面：Rate UI 原版没有浏览器导航与文�
 验证（Chromium / Edge）：
 
 - 桌面 1440×1000：首屏 dashboard 宽度 560px、无横向溢出；通过 `NOW / INDEX / FILES` 三态切换，INDEX 显示 `17 / 192 / 38 / 3`（随媒体库实际变化），FILES 四个入口可点；深色切换后强调色 `#E1FA27`、卡片 `#15171D`。
+- 波浪线：首页 `.ru-wave-card` 1 条、内含 3 条 SVG path；`/folder`、`/files`、`/search`、`/themes` 各正确插入 1 条 `.ru-page-wave`（前一兄弟分别为 `.collection-fields` / `.files-head` / `.page-head` / `.themes-hero`），无横向溢出。
+- 横屏：1440×850、模拟器等效 1600×900 为两栏，左栏时钟 + 卡片 + 状态、右栏大图，`display:grid` 且无横向溢出；844×390 手机横屏左栏 398px 卡片高 261px、右图 274×366、底部 378px 仍在 390px 视口内；短横屏 rail 压缩后导航 / 语言 / 夜间按钮都可见。
 - 播放：从 `/folder/04 观测站电台` 点击曲目 → SPA 回首页，卡片标题 `无人值守`、作者 `观测站`、封面 `/api/art/...`、进度 `00:03 / 00:47`、`NOW PLAYING`；底部真实播放器保留且隐藏原频谱条避免遮挡。
 - 路由 / 滚动：`#app.ru-route-in` 生效后 820ms 移除；文件夹页 4 张照片依次 `ru-reveal`，滚动后全部显示；无 `pageerror` / console error。
 - 移动端 390×844：无横向溢出，时钟 / 卡片 / 图片 358px 宽自适应；底部 tabbar 正常。
@@ -194,3 +214,7 @@ EFMD 是网页，不是手机桌面：Rate UI 原版没有浏览器导航与文�
 ![Rate UI 移植 · 深色](screens/373-rate-ui-dark.png)
 
 ![Rate UI 移植 · 文件夹页](screens/374-rate-ui-folder.png)
+
+![Rate UI 移植 · 横屏两栏](screens/375-rate-ui-landscape.png)
+
+![Rate UI 移植 · 手机横屏](screens/376-rate-ui-phone-landscape.png)

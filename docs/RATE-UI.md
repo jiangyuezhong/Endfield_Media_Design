@@ -46,7 +46,7 @@ APK 本身只有 53 个 zip 条目：`AndroidManifest.xml`、`classes.dex`、`re
 
 | 层 | Rate UI 原始规格 | EFMD `rate-ui` 映射 |
 | --- | --- | --- |
-| 浅色 ground | 浅蓝/粉/紫的柔焦光场 + 细噪点；浅色壁纸 `IMG1ec4…jpg`（20k 级插画），主图卡片取同一张画的一部分 | `body::before` 四层 radial + linear 渐变，`filter: blur(48px)`；`#ru-ambient` 三颗缓慢漂移的 `blur(70px)` 光斑；`body::after` 细点噪点 |
+| 浅色 ground | 浅蓝/粉/紫的柔焦光场 + 细噪点；浅色壁纸 `IMG1ec4…jpg`（2000×3238 插画），主图卡片取同一张画的一部分 | `body::before` 四层 radial + linear 渐变，`filter: blur(48px)`；`#ru-ambient` 三颗缓慢漂移的 `blur(70px)` 光斑；`body::after` 细点噪点 |
 | 深色 ground | 深色壁纸 `IMGb5e…png`（另一张插画），深色模式底色 `#0B0D14` 级 | `darkTokens` 的深蓝黑 ground + 洋红/紫光斑；主线强调色从蓝 `#4A81FF` 切到酸黄 `#E1FA27`，卡片 `#131313` |
 | 主色 | 浅色 `#FF4A81FF`（ARGB，实际 RGB `#4A81FF`）；深色 `#C6E1FA27`（带 alpha，实际亮黄绿 `#E1FA27`） | `--ef-signal`：light `#4a81ff` / dark `#e1fa27`；背景光斑加 `--ru-glow-b` 粉、`--ru-glow-c` 紫 |
 | 中性色 | 黑 `#000000` / 白 `#FFFFFF`；次级灰 `#939393` / `#717171`；浅灰 chip `#CBD1DE`；浅色卡 `#FFFFFF`；深色卡 `#131313`、`#161616` | EFMD `--ef-ink` / `--ef-ink-2`、`--ru-label`、`--ru-chip`、`--ru-card`、`--ru-card-soft` |

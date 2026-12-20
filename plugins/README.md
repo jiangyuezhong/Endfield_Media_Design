@@ -10,7 +10,7 @@ EFMD 的插件是单个 `.mjs` 文件，**不随安装包内置**。从这里分
 | `sd-webui.mjs` | `sd-webui` | 插件 → AI 生成 | 对接 Stable Diffusion WebUI (A1111) API：文生图 / 图生图 / 放大，结果可归档进媒体库。后台配置 A1111 地址、超时、默认文件夹、Basic 认证。 |
 | `netease-music.mjs` | `netease` | 插件 → 网易云音乐 | 搜索、二维码扫码登录（weapi）、试听（可停止）、按音质下载入库（ID3v2.3 标签 + `.lrc` 歌词）。单文件已内置加密与 SVG 二维码生成。 |
 | `image-stack.mjs` | `image-stack` | 插件 → 图片堆栈 | 浏览器 Canvas 多图合成：平均值降噪 / 中值去杂物 / 最大值光绘·星轨 / 最小值 / 景深合成，流式内存，适合手机处理高像素连拍。 |
-| `image-editor.mjs` | `image-editor` | 插件 → 图片编辑 / 图片查看器 → 图片编辑 | 浏览器 Canvas 单张图片编辑：裁剪（拖动取景框）、旋转 / 翻转、缩放、亮度 / 对比度 / 饱和度 / 色温 / 色调 / 色相 / 模糊 / 暗角 / 灰度 / 复古、8 个预设，导出 PNG / JPEG / WebP 并另存进媒体库。 |
+| `image-editor.mjs` | `image-editor` | 插件 → 图片编辑 | 浏览器 Canvas 单张图片编辑：裁剪（拖动取景框）、旋转 / 翻转、缩放、亮度 / 对比度 / 饱和度 / 色温 / 色调 / 色相 / 模糊 / 暗角 / 灰度 / 复古、8 个预设，导出 PNG / JPEG / WebP 并另存进媒体库。图片查看器顶部不再提供快捷入口。 |
 | `example-metadata.mjs` | `example-metadata` | 无 UI | 最小示例：`/ping` 与按需生成占位封面 `/cover/:id.svg`。 |
 
 说明：

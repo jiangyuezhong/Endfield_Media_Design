@@ -1511,12 +1511,6 @@ function wireSd() {
   document.getElementById('sd-close')?.addEventListener('click', () => sdEl.dialog?.close());
   document.getElementById('sd-ping')?.addEventListener('click', () => sdRefreshStatus());
   sdEl.form?.addEventListener('submit', sdGenerate);
-  document.getElementById('viewer-ai')?.addEventListener('click', () => {
-    const item = state.viewerList[state.viewerIndex];
-    if (!item) return;
-    viewerEl.close();
-    openSd('img2img', item.id, item.name);
-  });
   sdEl.results?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-sd-open]');
     if (!button) return;
@@ -2896,12 +2890,6 @@ function wireImageEditor() {
     ieEl.crop.addEventListener('pointercancel', onUp);
   });
 
-  document.getElementById('viewer-edit')?.addEventListener('click', () => {
-    const item = state.viewerList?.[state.viewerIndex];
-    if (!item) return;
-    viewerEl.close();
-    openImageEditor(item.id);
-  });
   window.addEventListener('resize', ieFitCanvas);
   if (window.ResizeObserver && ieEl.canvasWrap) new ResizeObserver(() => ieFitCanvas()).observe(ieEl.canvasWrap);
 }

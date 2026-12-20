@@ -117,4 +117,4 @@ ui: { label: 'AI 生成', panel: 'sd-webui', hint: '文本生图 / 图生图 / �
 | `sd-webui` | 插件 → AI 生成 | A1111 文生图 / 图生图 / 放大，可保存进媒体库；后台可改地址与超时 |
 | `netease` | 插件 → 网易云音乐 | 搜索 / 扫码登录 / 试听 / 下载入库（ID3 + 歌词），详见 [NETEASE.md](NETEASE.md) |
 | `image-stack` | 插件 → 图片堆栈 | 平均值 / 中值 / 最大 / 最小 / 景深合成，Canvas 端计算后入库，详见 [IMAGE-STACK.md](IMAGE-STACK.md) |
-| `image-editor` | 插件 → 图片编辑 / 图片查看器 → 图片编辑 | 浏览器 Canvas 图片编辑：裁剪、旋转、翻转、缩放、调色、滤镜预设，另存 PNG / JPEG / WebP，详见 [IMAGE-EDITOR.md](IMAGE-EDITOR.md) |
+| `image-editor` | 插件 → 图片编辑 | 浏览器 Canvas 图片编辑：裁剪、旋转、翻转、缩放、调色、滤镜预设，另存 PNG / JPEG / WebP，详见 [IMAGE-EDITOR.md](IMAGE-EDITOR.md) |

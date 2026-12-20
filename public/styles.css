@@ -2796,15 +2796,6 @@ dialog.videoplayer::backdrop { background: rgb(8 8 8 / 0.8); }
 }
 .nav-ai small { display: block; font-size: 0.55rem; letter-spacing: 0.12em; color: var(--ef-ink-2); }
 .nav-ai:hover, .nav-ai:focus-visible { background: var(--ef-signal); }
-.viewer-ai {
-  border: 1px solid var(--ef-ink);
-  background: transparent;
-  color: inherit;
-  padding: 0.3rem 0.6rem;
-  font: inherit;
-  font-size: 0.7rem;
-  cursor: pointer;
-}
 .sd-dialog {
   width: min(1080px, 94vw);
   max-height: 90vh;

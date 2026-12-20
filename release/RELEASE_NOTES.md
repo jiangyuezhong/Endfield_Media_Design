@@ -48,6 +48,7 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - **主题编辑器**（`/themes/editor`）：左侧表单编辑 tokens / 深浅色 / 背景 / 图片与字体上传 / 布局 / 歌词 / 频谱 / 视频 / 标签导航 JSON / 自定义 CSS·JS；右侧使用站点同款 CSS 的静态实时预览，可切换桌面 1440 / 手机 390、首页 / 播放器 / 正在播放与夜间。支持仅保存、保存并启用、导出 `.efmdtheme`，修改 ID 保存为副本时自动改写 CSS/JS 的主题 ID 选择器。主题页新增「打开主题编辑器」与各主题「编辑」入口；新增 `GET /api/themes/:id/editor`、`POST /api/themes/editor`。
 - **极限示例主题 `orbital-link`（星环终端）**：深空控制台重排 + Canvas 星轨 / 流星、指针光晕、实时 HUD、`/api/library` 动态遥测、路由感知重绘、导航 rail 编号、卡拉 OK 歌词与波形容器。主题包约 0.1 MB，仅源码 / 示例包，不打包进 APK / Setup；主题能做到哪一步、哪些不能做见 `docs/THEME-LIMITS.md`。`scripts/build-theme.mjs` 也支持无预览图主题（不会再误把目录当 preview.jpg）。
 - **图片编辑插件（`plugins/image-editor.mjs`）**：入口「插件 → 图片编辑」和图片查看器顶部「图片编辑」。Canvas 裁剪（8 个拖动手柄 + 比例预设）、旋转 / 翻转、10 项调色、8 个滤镜预设、最大边 / JPEG·PNG·WebP / 质量；保存为媒体库新副本（不覆盖原图）或直接下载。新增 `/api/ext/image-editor/status`、`/api/ext/image-editor/save`；详见 `docs/IMAGE-EDITOR.md`。插件仍按既有约定不内置进 APK / Setup。
+- **Rate UI 移植主题 `rate-ui`**：对用户提供的 Rate UI APK 内 `Rate_UI_v17.klwp`（KLWP preset，99 个顶层图层 / 374 条动画）进行逆向，将模糊流光、超大蓝色时钟与日期、方形白卡、媒体卡、NOW / INDEX / FILES 状态切换、滚动入场与播放进度联动重写为 EFMD 主题（含浅色 / 深色、移动端、关闭特效 fallback）。不包含原主题插画与字体；说明与原始动效值见 `docs/RATE-UI.md`，示例包 `public/themes-samples/rate-ui.efmdtheme` 不打包进 APK / Setup。
 
 ## Assets
 

@@ -22,5 +22,13 @@
     "author": "EFMD Theme Lab",
     "description": "极限示例主题：不是换色，而是把界面改成深空任务控制台。星轨 Canvas、扫描线 HUD、动态遥测、霓虹海报字与玻璃终端；可用来观察主题 CSS/JS 能做到的上限。",
     "previewUrl": "/themes-samples/orbital-link.jpg"
+  },
+  {
+    "file": "rate-ui.efmdtheme",
+    "id": "rate-ui",
+    "name": "RATE UI · 流光档案",
+    "author": "EFMD Theme Lab",
+    "description": "受 Rate UI v1.7 (KLWP) 启发的 EFMD 移植主题：模糊流光背景、超大时钟与日期、方形编辑排版、白色媒体卡、蓝色图标按钮、呼吸进度条、状态面板与路由切换动效。设计来自对用户提供 APK 内 KLWP preset 的逆向研究；原创实现，不包含原主题插画与字体。",
+    "previewUrl": "/themes-samples/rate-ui.jpg"
   }
 ]

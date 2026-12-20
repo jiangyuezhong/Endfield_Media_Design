@@ -66,13 +66,32 @@ html[data-ef-theme='rate-ui'] .brand-text { color: var(--ef-ink); letter-spacing
 html[data-ef-theme='rate-ui'] .brand-text small { color: var(--ef-signal); font-family: var(--ru-mono); letter-spacing: 0.08em; }
 html[data-ef-theme='rate-ui'] .head-util select,
 html[data-ef-theme='rate-ui'] .theme-btn,
-html[data-ef-theme='rate-ui'] .site-head button:not(.pbtn) {
+html[data-ef-theme='rate-ui'] .site-head button:not(.pbtn):not(.nav-trigger) {
   border-radius: 0;
   border-color: var(--ru-line);
-  background: color-mix(in srgb, var(--ru-card) 74%, transparent);
+  background: var(--ru-card);
   color: var(--ef-ink);
   font-family: var(--ru-mono);
   font-size: 0.62rem;
+}
+html[data-ef-theme='rate-ui'] .main-nav .nav-trigger {
+  font-family: var(--ru-sans);
+  font-size: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+}
+html[data-ef-theme='rate-ui'] .lang-picker {
+  background: var(--ru-card);
+  border-color: var(--ru-line);
+}
+html[data-ef-theme='rate-ui'] .lang-picker select {
+  background: var(--ru-card);
+  color: var(--ef-ink);
+  opacity: 1;
+}
+html[data-ef-theme='rate-ui'] .lang-picker select option {
+  background: var(--ru-card);
+  color: var(--ef-ink);
 }
 html[data-ef-theme='rate-ui'] .theme-btn:hover { border-color: var(--ef-signal); color: var(--ef-signal); }
 html[data-ef-theme='rate-ui'] .net-state { color: var(--ef-ink-2); font-family: var(--ru-mono); font-size: 0.56rem; }

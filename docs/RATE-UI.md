@@ -92,6 +92,14 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 
 若已经在旧页面里，仍需要刷新一次让 boot script 重新生成带新 `?v=` 的链接；之后修改主题不必再手动清缓存。
 
+### 2.4 浮动 / 顶部导航与语言选择器
+
+用户把主题布局里的 `layout.nav` 改成了 `floating`（浮动玻璃顶栏）后，暴露出两处只在 rail 模式外出现的细节：
+
+- 之前 `.site-head button:not(.pbtn)` 通用按钮规则误伤了 `.nav-trigger`（“更多” / 插件按钮）：它们被改成 mono 字体、`.62rem`、墨色，和旁边的链接不是同一套字体。现在该规则排除了 `.nav-trigger`，并增加通用 `.main-nav .nav-trigger` 字体规则；浮动 / 顶部导航下“更多”与其它导航项同为 Saira Variable 700 / 15px / 次级墨色。
+- `.lang-picker` 包装层与内部 `<select>` 之前使用 `color-mix(…74%, transparent)` / transparent，浮动玻璃头的背景会透出来；现改为实底 `var(--ru-card)`（浅色白、深色 `#15171d`），hover 边框不再影响可读性，下拉 `option` 也用同一实底。
+- 此次只替换已安装主题的 `theme.css`（保留用户保存的 `layout.nav = floating`），没有用默认 manifest 覆盖用户的定制；样例主题默认仍是 rail。
+
 ## 3. 动效代码逆向：原始 KLWP 的 374 条动画
 
 ### 3.1 状态切换（`动画` 全局变量）
@@ -206,6 +214,7 @@ Rate UI 是手机桌面，原 preset 只有竖屏的 632×1390 坐标；直接�
 - 桌面 1440×1000：首屏 dashboard 宽度 560px、无横向溢出；通过 `NOW / INDEX / FILES` 三态切换，INDEX 显示 `17 / 192 / 38 / 3`（随媒体库实际变化），FILES 四个入口可点；深色切换后强调色 `#E1FA27`、卡片 `#15171D`。
 - 波浪线：首页 `.ru-wave-card` 1 条、内含 3 条 SVG path；`/folder`、`/files`、`/search`、`/themes` 各正确插入 1 条 `.ru-page-wave`（前一兄弟分别为 `.collection-fields` / `.files-head` / `.page-head` / `.themes-hero`），无横向溢出。
 - 横屏：1440×850、模拟器等效 1600×900 为两栏，左栏时钟 + 卡片 + 状态、右栏大图，`display:grid` 且无横向溢出；844×390 手机横屏左栏 398px 卡片高 261px、右图 274×366、底部 378px 仍在 390px 视口内；短横屏 rail 压缩后导航 / 语言 / 夜间按钮都可见。
+- 浮动导航回归（用户保存的 `layout.nav=floating`，1920×960）：`更多` 触发器与 `首页` 链接 computed fontFamily 均为 `Saira Variable, MiSans, …`、fontSize 15px、fontWeight 700；语言 `.lang-picker` 与 `<select>` 的 computed background 均为 `rgb(255,255,255)`（不透明），下拉 option 实底；横屏 `display:grid` 与 `.ru-wave-card` 仍生效；无 pageerror / 无横向溢出。
 - 播放：从 `/folder/04 观测站电台` 点击曲目 → SPA 回首页，卡片标题 `无人值守`、作者 `观测站`、封面 `/api/art/...`、进度 `00:03 / 00:47`、`NOW PLAYING`；底部真实播放器保留且隐藏原频谱条避免遮挡。
 - 路由 / 滚动：`#app.ru-route-in` 生效后 820ms 移除；文件夹页 4 张照片依次 `ru-reveal`，滚动后全部显示；无 `pageerror` / console error。
 - 移动端 390×844：无横向溢出，时钟 / 卡片 / 图片 358px 宽自适应；底部 tabbar 正常。

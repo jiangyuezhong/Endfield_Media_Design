@@ -50,6 +50,7 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - **图片编辑插件（`plugins/image-editor.mjs`）**：入口「插件 → 图片编辑」和图片查看器顶部「图片编辑」。Canvas 裁剪（8 个拖动手柄 + 比例预设）、旋转 / 翻转、10 项调色、8 个滤镜预设、最大边 / JPEG·PNG·WebP / 质量；保存为媒体库新副本（不覆盖原图）或直接下载。新增 `/api/ext/image-editor/status`、`/api/ext/image-editor/save`；详见 `docs/IMAGE-EDITOR.md`。插件仍按既有约定不内置进 APK / Setup。
 - **Rate UI 移植主题 `rate-ui`**：对用户提供的 Rate UI APK 内 `Rate_UI_v17.klwp`（KLWP preset，99 个顶层图层 / 374 条动画）进行逆向，将模糊流光、超大蓝色时钟与日期、方形白卡、媒体卡、NOW / INDEX / FILES 状态切换、滚动入场与播放进度联动重写为 EFMD 主题（含浅色 / 深色、移动端、关闭特效 fallback）。补上标志性的三条交错正弦波浪线（首页白卡 + folder / files / search / themes 页面），并修复横屏排版：1440×850 两栏、844×390 手机横屏紧凑两栏与短横屏压缩 rail。不包含原主题插画与字体；说明与原始动效值见 `docs/RATE-UI.md`，示例包 `public/themes-samples/rate-ui.efmdtheme` 不打包进 APK / Setup。
 - **主题资源缓存修复**：主题 CSS / JS / 字体 / 背景 / 封面 URL 现在带内容时间戳 `?v=…`，CSS / JS 响应改为 `max-age=0, must-revalidate`；主题保存、导入或替换文件后刷新页面即可看到新设计，不再卡在最长一小时的旧缓存里（这正是波浪线 / 横屏改动看似“没生效”的原因）。横屏两栏断点同时扩展到 `max-height: 1020px`，覆盖 1920×1080 浏览器 / MuMu 的短视口。
+- **Rate UI 浮动导航与语言选择器修复**：浮动 / 顶部导航下「更多」不再被通用 header 按钮规则误改为 mono 小字，现与其它导航项同为 Saira 700 / 15px / 次级墨色；`.lang-picker` 与 `<select>` 改为不透明 `var(--ru-card)` 实底（浅色白 / 深色 `#15171d`），下拉选项同步实底。已保留用户保存的 `layout.nav=floating`，只替换已安装主题的 CSS；样例包默认仍为 rail。
 
 ## Assets
 

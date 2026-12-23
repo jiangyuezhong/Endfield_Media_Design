@@ -87,7 +87,7 @@ export default {
 ui: { label: 'AI 生成', panel: 'sd-webui', hint: '文本生图 / 图生图 / 放大' }
 ```
 
-目前前端内置了 `panel: 'sd-webui'` 的面板打开逻辑；其他插件可以先只提供 `ui.label` 作为入口（点了不动作），或把页面放在插件自己的路由里，由后续前端适配 `panel`。
+目前前端内置了 `panel: 'sd-webui'`、`netease`、`image-stack`、`image-editor` 与 `ai-chat` 的面板打开逻辑；其他插件可以先只提供 `ui.label` 作为入口（点了不动作），或把页面放在插件自己的路由里，由后续前端适配 `panel`。
 
 移动端（≤760px）主导航会隐藏，插件入口作为**底部 tabbar 的第六项「Plugins / 插件」**，样式与其它 tab 完全一致（`.ef-tabbar` 的字体与字距），点开是 tabbar 上方的底部弹层，内容与桌面下拉一致。
 
@@ -118,3 +118,4 @@ ui: { label: 'AI 生成', panel: 'sd-webui', hint: '文本生图 / 图生图 / �
 | `netease` | 插件 → 网易云音乐 | 搜索 / 扫码登录 / 试听 / 下载入库（ID3 + 歌词），详见 [NETEASE.md](NETEASE.md) |
 | `image-stack` | 插件 → 图片堆栈 | 平均值 / 中值 / 最大 / 最小 / 景深合成，Canvas 端计算后入库，详见 [IMAGE-STACK.md](IMAGE-STACK.md) |
 | `image-editor` | 插件 → 图片编辑 | 浏览器 Canvas 图片编辑：裁剪、旋转、翻转、缩放、调色、滤镜预设，另存 PNG / JPEG / WebP，详见 [IMAGE-EDITOR.md](IMAGE-EDITOR.md) |
+| `ai-chat` | 插件 → AI 对话 | OpenAI / Anthropic 标准的多模型对话、Provider 预设、API Key、系统提示词、限流与文件管理 Agent，详见 [AI-CHAT.md](AI-CHAT.md) |

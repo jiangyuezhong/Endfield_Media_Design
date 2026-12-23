@@ -1,4 +1,5 @@
 import { wireTheme, toast } from './assets/fx.js';
+import { openAiChat } from './ai-chat.js';
 
 /* ------------------------------------------------------------------ *
  * EFMD LOCAL ARCHIVE — client
@@ -1500,6 +1501,7 @@ function wireSd() {
     else if (item.dataset.panel === 'netease') openNetease();
     else if (item.dataset.panel === 'image-stack') openImageStack();
     else if (item.dataset.panel === 'image-editor') openImageEditor();
+    else if (item.dataset.panel === 'ai-chat') openAiChat();
   });
   document.addEventListener('click', (event) => {
     if (!menu || menu.hidden) return;

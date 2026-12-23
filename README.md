@@ -618,7 +618,7 @@ APK 构建需要 JDK 17 与 Android SDK 35（build-tools 35、platform 35），�
 - 扩展开法：[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)，把 `.mjs` 放进 `extensions/` 即可挂载到 `/api/ext/<id>`。
 - 插件安装 / 配置 / 导航入口：[`docs/PLUGINS.md`](docs/PLUGINS.md)，本机后台 `http://127.0.0.1:8788`。
 - **图片编辑插件（`plugins/image-editor.mjs`）**：入口「插件 → 图片编辑」。浏览器 Canvas 裁剪 / 旋转 / 翻转 / 缩放 / 10 项调色 / 8 个滤镜预设，导出 JPEG / PNG / WebP 并另存到媒体库（不覆盖原图）。图片查看器右上角的「图片编辑」「AI 重绘」按钮已按需求移除。说明见 [`docs/IMAGE-EDITOR.md`](docs/IMAGE-EDITOR.md)。
-- **AI 对话插件（`plugins/ai-chat.mjs`）**：入口「插件 → AI 对话」。OpenAI / Anthropic 标准接口，内置 OpenAI、Anthropic、DeepSeek、OpenRouter、Gemini、xAI、Qwen、Moonshot、GLM、SiliconFlow、Groq、Ollama 与自定义预设；API Key 只保存在本机、设置可改系统提示词与每分钟 / 每小时限流；可选文件管理 Agent 可查看媒体库、搜索 / 读取文本，并在共享区写入、创建、移动、删除（默认关闭）或导入媒体库。说明见 [`docs/AI-CHAT.md`](docs/AI-CHAT.md)。
+- **AI 对话插件（`plugins/ai-chat.mjs`）**：入口「插件 → AI 对话」。OpenAI / Anthropic 标准接口，内置 OpenAI、Anthropic、DeepSeek、OpenRouter、Gemini、xAI、Qwen、Moonshot、GLM、SiliconFlow、Groq、Ollama 与自定义预设；API Key 只保存在本机、设置可改系统提示词与每分钟 / 每小时限流；输入框「附件」支持上传图片、PDF、文本 / 代码与其他文件（可拖入 / 粘贴，每轮最多 8 个、单个 20MB），图片和 PDF 可按协议作为多模态内容发送；可选文件管理 Agent 可查看媒体库、搜索 / 读取文本，并在共享区写入、创建、移动、删除（默认关闭）、导入媒体库与 `save_attachment` 保存上传附件。说明见 [`docs/AI-CHAT.md`](docs/AI-CHAT.md)。
 
 
 ## 内置内核客户端

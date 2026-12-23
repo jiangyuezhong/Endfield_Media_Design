@@ -112,9 +112,14 @@ dialog.ac-dialog[open] { display: flex; flex-direction: column; }
   background: var(--ef-ink);
   color: var(--ef-paper);
   font: 500 0.83rem/1.65 var(--ef-font-text);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.ac-msg-text { white-space: pre-wrap; }
+.ac-bubble-attachments { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.4rem; }
+.ac-bubble-attachments:last-child { margin-bottom: 0; }
+.ac-msg-image-link { display: block; max-width: min(280px, 100%); }
+.ac-msg-image { display: block; max-width: 100%; max-height: 280px; width: auto; height: auto; object-fit: contain; border: 1px solid color-mix(in srgb, var(--ef-paper) 38%, transparent); }
+.ac-file-chip { display: inline-flex; align-items: center; padding: 0.28rem 0.45rem; border: 1px solid color-mix(in srgb, var(--ef-paper) 42%, transparent); color: var(--ef-paper); font: 600 0.66rem/1.45 var(--ef-font-ui); overflow-wrap: anywhere; }
 .ac-msg-assistant .ac-bubble {
   width: fit-content;
   max-width: min(100%, 870px);
@@ -160,7 +165,21 @@ dialog.ac-dialog[open] { display: flex; flex-direction: column; }
 @keyframes ac-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 .ac-composer { flex: none; border-top: 1px solid var(--ef-rule); padding: 0.7rem clamp(0.75rem, 2.2vw, 1.7rem) 0.85rem; background: color-mix(in srgb, var(--ef-panel) 70%, var(--ef-paper)); }
+.ac-composer.ac-dragging { outline: 2px dashed var(--ef-signal); outline-offset: -5px; background: color-mix(in srgb, var(--ef-signal) 8%, var(--ef-panel)); }
+.ac-attachments { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.05rem 0 0.55rem; }
+.ac-attachments[hidden] { display: none; }
+.ac-attachment { display: flex; align-items: center; gap: 0.4rem; padding: 0.22rem 0.26rem; border: 1px solid var(--ef-rule); background: var(--ef-panel); color: var(--ef-ink); font: 500 0.64rem/1.35 var(--ef-font-ui); max-width: min(100%, 300px); }
+.ac-attachment img { width: 34px; height: 34px; object-fit: cover; display: block; flex: none; border: 1px solid var(--ef-rule); }
+.ac-att-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--ef-rule); background: var(--ef-chip); font: 700 0.55rem/1 var(--ef-font-ui); color: var(--ef-ink-2); }
+.ac-att-name { max-width: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-att-kind { color: var(--ef-ink-2); font-size: 0.58rem; white-space: nowrap; }
+.ac-attachment button { border: 0; background: transparent; color: var(--ef-ink-2); cursor: pointer; font: 600 0.9rem/1 var(--ef-font-ui); padding: 0 0.15rem; }
+.ac-attachment button:hover { color: var(--ef-signal); }
+.ac-att-spinner { width: 16px; height: 16px; border: 2px solid var(--ef-rule); border-top-color: var(--ef-signal); border-radius: 50%; animation: ac-spin 0.9s linear infinite; flex: none; margin: 0 9px; }
+@keyframes ac-spin { to { transform: rotate(360deg); } }
 .ac-input-row { display: flex; align-items: flex-end; gap: 0.55rem; }
+.ac-attach { flex: none; min-height: 46px; border: 1px solid var(--ef-rule); background: var(--ef-chip); color: var(--ef-ink); padding: 0.5rem 0.55rem; font: 700 0.67rem/1 var(--ef-font-ui); letter-spacing: 0.02em; cursor: pointer; white-space: nowrap; }
+.ac-attach:hover { border-color: var(--ef-signal); background: var(--ef-signal); color: var(--ef-on-signal, #111); }
 .ac-composer textarea {
   flex: 1;
   min-width: 0;

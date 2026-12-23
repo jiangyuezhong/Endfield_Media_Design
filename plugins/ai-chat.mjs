@@ -6,6 +6,9 @@
  *   GET  /bootstrap        presets + masked settings + rate/usage state
  *   GET  /settings         masked settings
  *   PUT  /settings         save provider / key / prompt / limits / agent flags
+ *   POST /attachments      upload a file (raw body, X-File-Name / X-File-Type)
+ *   GET  /attachments/:id  fetch an uploaded file (image previews, downloads)
+ *   DELETE /attachments/:id remove an uploaded file
  *   POST /chat             chat turn (tool loop on the server)
  *   POST /usage/reset      reset in-memory counters + rate windows
  *
@@ -15,6 +18,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const DEFAULTS = {
   provider: 'openai',
@@ -125,9 +129,20 @@ const MEDIA_EXT = new Set([
   '.mp3', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wav', '.wma', '.aiff', '.aif',
   '.mp4', '.webm', '.mov', '.m4v', '.mkv', '.avi', '.mpg', '.mpeg', '.ogv', '.3gp',
 ]);
+const VISION_IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+const MIME_BY_EXT = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.txt': 'text/plain', '.md': 'text/markdown', '.markdown': 'text/markdown', '.lrc': 'text/plain',
+  '.json': 'application/json', '.mjs': 'text/javascript', '.js': 'text/javascript', '.cjs': 'text/javascript',
+  '.css': 'text/css', '.html': 'text/html', '.htm': 'text/html', '.csv': 'text/csv', '.tsv': 'text/tab-separated-values',
+  '.log': 'text/plain', '.ini': 'text/plain', '.yaml': 'text/yaml', '.yml': 'text/yaml', '.xml': 'application/xml',
+  '.toml': 'text/plain', '.srt': 'text/plain', '.vtt': 'text/plain', '.pdf': 'application/pdf',
+};
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+const MAX_ATTACHMENTS_PER_MESSAGE = 8;
 const SKIP_DIRS = new Set(['node_modules', '.git', '.cache', '$RECYCLE.BIN', 'System Volume Information', '@eaDir', '#recycle']);
 
-const TOP_SYSTEM_PROMPT = '你是 EFMD 档案站的 AI 助手。请准确、直接地回答问题；使用与用户相同的语言。';
+const TOP_SYSTEM_PROMPT = '你是 EFMD 档案站的 AI 助手。请准确、直接地回答问题；使用与用户相同的语言。用户上传的图片会以视觉输入提供，文本文件会作为上下文提供，PDF 文档按当前协议发送；无法解析的二进制附件只会给出文件信息。';
 const AGENT_SYSTEM_PROMPT = [
   '你可以调用文件管理工具来读取 EFMD 媒体库和共享区。需要文件、目录或统计数据时，请先调用工具核实，不要猜测不存在的文件。',
   '工具路径都是相对于各自根目录的 POSIX 相对路径：library 是媒体库（只读），shared 是共享区（支持写入、创建文件夹、移动、导入媒体库）。',
@@ -274,6 +289,21 @@ const ALL_TOOLS = [
     },
   },
   {
+    name: 'save_attachment', mutating: true,
+    description: '把用户在对话中上传的附件保存到共享区（shared）或媒体库（library）。attachment_id 来自用户消息中的 [图片附件 / 文本附件 / … | id=…] 标注。目标为 library 时只接受图片、音频、视频或 LRC，并自动触发扫描；省略 path 时使用原文件名，重名自动编号。',
+    parameters: {
+      type: 'object',
+      properties: {
+        attachment_id: { type: 'string', description: '上传附件的 16 位十六进制 id' },
+        target: { type: 'string', enum: ['shared', 'library'] },
+        path: { type: 'string', description: '可选目标相对路径（含文件名）；省略则用原文件名' },
+        overwrite: { type: 'boolean', description: '目标存在时是否覆盖，默认 false（自动编号）' },
+      },
+      required: ['attachment_id', 'target'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'create_folder', mutating: true,
     description: '在共享区（shared）创建一个文件夹（可含多级父目录）。',
     parameters: {
@@ -359,6 +389,34 @@ export default {
     const rootDir = path.dirname(ctx.dirs.data);
     const sharedRoot = path.resolve(process.env.EFMD_SHARED || path.join(rootDir, 'shared'));
     const libraryRoot = path.resolve(ctx.library.root);
+    const attachmentDir = path.join(ctx.dirs.data, 'ai-chat', 'attachments');
+    try { fs.mkdirSync(attachmentDir, { recursive: true }); } catch {}
+    const ATTACH_ID_RE = /^[a-f0-9]{16}$/i;
+    const attachmentMetaPath = (id) => path.join(attachmentDir, `${id}.json`);
+    const attachmentDataPath = (id) => path.join(attachmentDir, `${id}.bin`);
+    const readAttachmentMeta = (id) => {
+      if (!ATTACH_ID_RE.test(String(id || ''))) return null;
+      try { return JSON.parse(fs.readFileSync(attachmentMetaPath(String(id)), 'utf8')); } catch { return null; }
+    };
+    const readAttachmentBuffer = (id) => {
+      const meta = readAttachmentMeta(id);
+      if (!meta) return null;
+      try { return fs.readFileSync(attachmentDataPath(meta.id)); } catch { return null; }
+    };
+    const attachmentKind = (name) => {
+      const ext = path.extname(name || '').toLowerCase();
+      if (VISION_IMAGE_EXT.has(ext)) return 'image';
+      if (ext === '.pdf') return 'pdf';
+      if (TEXT_EXT.has(ext)) return 'text';
+      return 'other';
+    };
+    const sanitizeAttachmentName = (raw) => {
+      let name = String(raw || '');
+      try { name = decodeURIComponent(name); } catch {}
+      name = name.replace(/\\/g, '/').split('/').pop() || '';
+      name = name.replace(/[\u0000-\u001f\u007f]/g, '').replace(/[<>:"|?*]/g, '_').trim().slice(0, 180);
+      return name || 'file';
+    };
 
     const readConfigFile = () => {
       try { return JSON.parse(fs.readFileSync(ctx.configPath, 'utf8')); } catch { return {}; }
@@ -478,6 +536,38 @@ export default {
       const scope = a.scope === 'library' ? 'library' : 'shared';
       try {
         switch (name) {
+          case 'save_attachment': {
+            const meta = readAttachmentMeta(a.attachment_id);
+            const buffer = readAttachmentBuffer(a.attachment_id);
+            if (!meta || !buffer) return JSON.stringify({ ok: false, error: '附件不存在或已过期' });
+            const target = a.target === 'library' ? 'library' : 'shared';
+            const root = target === 'library' ? libraryRoot : sharedRoot;
+            const rel = cleanRel(a.path || '') || meta.name;
+            if (!rel) return JSON.stringify({ ok: false, error: '目标路径不能为空' });
+            let abs = safeAbs(root, rel);
+            assertRealInside(root, abs);
+            const ext = path.extname(abs).toLowerCase();
+            if (target === 'library' && !MEDIA_EXT.has(ext) && ext !== '.lrc') {
+              return JSON.stringify({ ok: false, error: '媒体库只接受图片、音频、视频或 LRC；其他文件请保存到 shared 共享区' });
+            }
+            if (fs.existsSync(abs)) {
+              if (!a.overwrite && target === 'library') {
+                const base = abs.slice(0, abs.length - ext.length);
+                for (let i = 2; i < 1000; i++) {
+                  const candidate = `${base} (${i})${ext}`;
+                  if (!fs.existsSync(candidate)) { abs = candidate; break; }
+                }
+              } else if (!a.overwrite) {
+                return JSON.stringify({ ok: false, error: '目标已存在；如确需覆盖请传 overwrite=true' });
+              }
+            }
+            if (!inside(root, abs)) return JSON.stringify({ ok: false, error: '目标路径非法' });
+            await fsp.mkdir(path.dirname(abs), { recursive: true });
+            assertRealInside(root, abs);
+            await fsp.writeFile(abs, buffer);
+            if (target === 'library') { try { ctx.library.scan({ background: true }); } catch {} }
+            return JSON.stringify({ ok: true, attachmentId: meta.id, name: meta.name, target, path: path.relative(root, abs).split(path.sep).join('/'), bytes: buffer.length, scanStarted: target === 'library' });
+          }
           case 'library_overview': {
             const info = ctx.library.info || {};
             const cols = (ctx.library.collections() || []).slice(0, 100).map((c) => ({
@@ -749,9 +839,89 @@ export default {
       if (raw && typeof raw === 'object') return raw;
       try { return JSON.parse(String(raw || '{}')); } catch { return {}; }
     };
+    const attachmentLabel = (meta) => {
+      const kind = meta.kind === 'image' ? '图片附件' : meta.kind === 'pdf' ? 'PDF 附件' : meta.kind === 'text' ? '文本附件' : '文件附件';
+      return `[${kind}: ${meta.name} | id=${meta.id} | ${meta.mime} | ${meta.size} 字节]`;
+    };
+    function buildOpenAIHistory(history) {
+      let textBudget = 48000;
+      return history.map((m) => {
+        if (m.role !== 'user' || !Array.isArray(m.attachments) || !m.attachments.length) return { role: m.role, content: m.content };
+        const blocks = [];
+        if (m.content) blocks.push({ type: 'text', text: m.content });
+        for (const id of m.attachments) {
+          const meta = readAttachmentMeta(id);
+          const buf = readAttachmentBuffer(id);
+          if (!meta || !buf) { blocks.push({ type: 'text', text: `[附件 ${id} 已不存在或已过期]` }); continue; }
+          const label = attachmentLabel(meta);
+          if (meta.kind === 'image') {
+            blocks.push({ type: 'text', text: label });
+            blocks.push({ type: 'image_url', image_url: { url: `data:${meta.mime};base64,${buf.toString('base64')}` } });
+          } else if (meta.kind === 'pdf') {
+            blocks.push({ type: 'text', text: label });
+            blocks.push({ type: 'file', file: { filename: meta.name, file_data: `data:application/pdf;base64,${buf.toString('base64')}` } });
+          } else if (meta.kind === 'text') {
+            const txt = buf.toString('utf8').replace(/\u0000/g, '');
+            const limit = Math.max(0, Math.min(16000, textBudget, txt.length));
+            textBudget -= limit;
+            blocks.push({ type: 'text', text: `${label}\n${txt.slice(0, limit)}${txt.length > limit ? '\n…（内容过长，已截断）' : ''}` });
+          } else {
+            blocks.push({ type: 'text', text: `${label}\n这个二进制文件未直接作为模型内容解析；如用户要求保存或导入，请调用 save_attachment。` });
+          }
+        }
+        return { role: 'user', content: blocks.length ? blocks : m.content };
+      });
+    }
+    function buildAnthropicHistory(history) {
+      let textBudget = 48000;
+      const messages = [];
+      const push = (role, content) => {
+        const last = messages[messages.length - 1];
+        if (last && last.role === role) {
+          const a = Array.isArray(last.content) ? last.content : [{ type: 'text', text: last.content }];
+          const b = Array.isArray(content) ? content : [{ type: 'text', text: content }];
+          last.content = [...a, ...b];
+        } else messages.push({ role, content });
+      };
+      for (const m of history) {
+        const role = m.role === 'assistant' ? 'assistant' : 'user';
+        let content = String(m.content || '');
+        if (role === 'user' && Array.isArray(m.attachments) && m.attachments.length) {
+          const blocks = [];
+          if (content) blocks.push({ type: 'text', text: content });
+          for (const id of m.attachments) {
+            const meta = readAttachmentMeta(id);
+            const buf = readAttachmentBuffer(id);
+            if (!meta || !buf) { blocks.push({ type: 'text', text: `[附件 ${id} 已不存在或已过期]` }); continue; }
+            const label = attachmentLabel(meta);
+            if (meta.kind === 'image') {
+              blocks.push({ type: 'text', text: label });
+              blocks.push({ type: 'image', source: { type: 'base64', media_type: meta.mime, data: buf.toString('base64') } });
+            } else if (meta.kind === 'pdf') {
+              blocks.push({ type: 'text', text: label });
+              blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buf.toString('base64') } });
+            } else if (meta.kind === 'text') {
+              const txt = buf.toString('utf8').replace(/\u0000/g, '');
+              const limit = Math.max(0, Math.min(16000, textBudget, txt.length));
+              textBudget -= limit;
+              blocks.push({ type: 'text', text: `${label}\n${txt.slice(0, limit)}${txt.length > limit ? '\n…（内容过长，已截断）' : ''}` });
+            } else {
+              blocks.push({ type: 'text', text: `${label}\n这个二进制文件未直接作为模型内容解析；如用户要求保存或导入，请调用 save_attachment。` });
+            }
+          }
+          content = blocks.length ? blocks : content;
+        }
+        if (typeof content === 'string' && !content.trim()) continue;
+        if (!messages.length && role === 'assistant') push('user', '你好');
+        push(role, content);
+      }
+      if (!messages.length) push('user', '你好');
+      if (messages[0].role !== 'user') messages.unshift({ role: 'user', content: '你好' });
+      return messages;
+    }
 
     async function runOpenAIChat(history, cfg, signal) {
-      const messages = [{ role: 'system', content: systemPromptFor(cfg) }, ...history];
+      const messages = [{ role: 'system', content: systemPromptFor(cfg) }, ...buildOpenAIHistory(history)];
       const trace = [];
       const totals = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
       const tools = allowedTools(cfg);
@@ -785,16 +955,7 @@ export default {
     }
 
     async function runAnthropicChat(history, cfg, signal) {
-      const messages = [];
-      for (const m of history) {
-        const role = m.role === 'assistant' ? 'assistant' : 'user';
-        const content = String(m.content || '');
-        if (!content.trim()) continue;
-        if (messages.length && messages[messages.length - 1].role === role) messages[messages.length - 1].content += '\n\n' + content;
-        else messages.push({ role, content });
-      }
-      if (!messages.length) messages.push({ role: 'user', content: '你好' });
-      if (messages[0].role !== 'user') messages.unshift({ role: 'user', content: '你好' });
+      const messages = buildAnthropicHistory(history);
       const trace = [];
       const totals = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
       const tools = allowedTools(cfg);
@@ -828,6 +989,49 @@ export default {
       }
       return { reply: lastText || `已达到工具调用上限（${maxSteps} 步），没有生成最终回答。`, trace, ...totals };
     }
+
+    // ---- uploaded chat attachments --------------------------------------
+    ctx.post('/attachments', async (req, res) => {
+      try {
+        if (!req.is('application/octet-stream')) return res.status(415).json({ error: 'bad_content_type', message: '附件上传需要使用 application/octet-stream' });
+        const declared = Number(req.headers['content-length'] || 0);
+        if (Number.isFinite(declared) && declared > MAX_ATTACHMENT_BYTES) return res.status(413).json({ error: 'too_large', message: `单个附件不能超过 ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB` });
+        const chunks = [];
+        let total = 0;
+        for await (const chunk of req) {
+          total += chunk.length;
+          if (total > MAX_ATTACHMENT_BYTES) return res.status(413).json({ error: 'too_large', message: `单个附件不能超过 ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB` });
+          chunks.push(chunk);
+        }
+        const buf = Buffer.concat(chunks);
+        if (!buf.length) return res.status(400).json({ error: 'empty_file', message: '文件为空' });
+        const name = sanitizeAttachmentName(req.headers['x-file-name'] || 'file');
+        const ext = path.extname(name).toLowerCase();
+        let mime = String(req.headers['x-file-type'] || '').split(';')[0].trim().toLowerCase();
+        if (!/^[\w.+-]+\/[\w.+-]+$/.test(mime) || mime === 'application/octet-stream') mime = MIME_BY_EXT[ext] || 'application/octet-stream';
+        const id = crypto.randomBytes(8).toString('hex');
+        const meta = { id, name, mime, ext, kind: attachmentKind(name), size: buf.length, createdAt: new Date().toISOString() };
+        await fsp.writeFile(attachmentDataPath(id), buf);
+        await fsp.writeFile(attachmentMetaPath(id), JSON.stringify(meta));
+        res.json({ ok: true, attachment: { ...meta, url: `/api/ext/ai-chat/attachments/${id}` } });
+      } catch (error) {
+        res.status(500).json({ error: 'attachment_failed', message: error.message || '上传失败' });
+      }
+    });
+    ctx.get('/attachments/:id', (req, res) => {
+      const meta = readAttachmentMeta(req.params.id);
+      if (!meta) return res.status(404).json({ error: 'not_found' });
+      res.setHeader('Content-Type', meta.mime || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(meta.name || 'file')}`);
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.sendFile(attachmentDataPath(meta.id), (error) => { if (error && !res.headersSent) res.status(404).end(); });
+    });
+    ctx.delete('/attachments/:id', async (req, res) => {
+      const meta = readAttachmentMeta(req.params.id);
+      if (!meta) return res.status(404).json({ error: 'not_found' });
+      await Promise.all([fsp.unlink(attachmentDataPath(meta.id)).catch(() => {}), fsp.unlink(attachmentMetaPath(meta.id)).catch(() => {})]);
+      res.json({ ok: true });
+    });
 
     // ---- routes ----------------------------------------------------------
     ctx.get('/bootstrap', (req, res) => {
@@ -929,8 +1133,11 @@ export default {
         if (!m || !['user', 'assistant'].includes(m.role)) continue;
         let text = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.map((b) => typeof b === 'string' ? b : b?.text || '').join('') : '';
         text = text.trim();
-        if (!text) continue;
-        cleaned.push({ role: m.role, content: text.slice(0, 30000) });
+        const attachments = m.role === 'user' && Array.isArray(m.attachments)
+          ? [...new Set(m.attachments.map((a) => typeof a === 'string' ? a : a?.id).filter((id) => ATTACH_ID_RE.test(String(id || '')) && readAttachmentMeta(id)))].slice(0, MAX_ATTACHMENTS_PER_MESSAGE)
+          : [];
+        if (!text && !attachments.length) continue;
+        cleaned.push({ role: m.role, content: text.slice(0, 30000), ...(attachments.length ? { attachments } : {}) });
       }
       let trimmed = cleaned.slice(-Math.max(2, maxMessages));
       while (trimmed.length && trimmed[0].role !== 'user') trimmed.shift();

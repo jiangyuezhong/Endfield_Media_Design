@@ -9,9 +9,11 @@ const S = {
   rate: null,
   stats: null,
   messages: [],
+  pending: [],
   loaded: false,
   loading: false,
   busy: false,
+  uploading: false,
   settingsTouched: false,
 };
 
@@ -21,6 +23,13 @@ let wired = false;
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel) => (dialog ? dialog.querySelector(sel) : null);
+const kindLabel = (kind) => kind === 'image' ? '图片' : kind === 'pdf' ? 'PDF' : kind === 'text' ? '文本' : '文件';
+const formatBytes = (n) => {
+  const bytes = Number(n) || 0;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+};
 
 function inlineFmt(line, inlineTokens) {
   let s = line.replace(/`([^`\n]+)`/g, (_, code) => {
@@ -129,7 +138,8 @@ function updateContext() {
 }
 function updateSendState() {
   if (!els.send || !els.input) return;
-  els.send.disabled = S.busy || !els.input.value.trim() || !S.settings;
+  const ready = S.pending.some((a) => !a.uploading);
+  els.send.disabled = S.busy || S.uploading || (!els.input.value.trim() && !ready) || !S.settings;
   els.input.disabled = S.busy || !S.settings;
 }
 
@@ -146,7 +156,13 @@ function traceHtml(trace) {
 }
 function messageHtml(m, index) {
   if (m.role === 'user') {
-    return `<article class="ac-msg ac-msg-user" data-ac-index="${index}"><div class="ac-msg-meta">YOU / 用户</div><div class="ac-bubble">${esc(m.content)}</div></article>`;
+    const files = Array.isArray(m.attachments) && m.attachments.length
+      ? `<div class="ac-bubble-attachments">${m.attachments.map((a) => a.kind === 'image'
+        ? `<a class="ac-msg-image-link" href="${esc(a.url || '')}" target="_blank" rel="noopener noreferrer"><img class="ac-msg-image" src="${esc(a.url || '')}" alt="${esc(a.name || '图片附件')}" loading="lazy"></a>`
+        : `<span class="ac-file-chip">${esc(a.name || '附件')} · ${esc(kindLabel(a.kind))}${a.size ? ' · ' + esc(formatBytes(a.size)) : ''}</span>`).join('')}</div>`
+      : '';
+    const text = m.content ? `<div class="ac-msg-text">${esc(m.content)}</div>` : '';
+    return `<article class="ac-msg ac-msg-user" data-ac-index="${index}"><div class="ac-msg-meta">YOU / 用户</div><div class="ac-bubble">${files}${text}</div></article>`;
   }
   const body = m.error ? esc(m.content) : mdToHtml(m.content);
   const usageBits = [];
@@ -168,7 +184,7 @@ function welcomeHtml() {
     '读取共享区的 README 或文本文件，概括内容',
   ];
   return `<div class="ac-welcome"><p class="ef-eyebrow slash">Archive Assistant / AI Agent</p><h3>让 AI 读懂你的档案</h3>` +
-    `<p>直接聊天；也可以开启文件管理 Agent，让它按需查看媒体库、搜索文件，或在共享区创建、编辑与整理文件。<br>先从右侧设置服务商与 API Key 开始。</p>` +
+    `<p>直接聊天，或点「附件」上传图片、PDF、文本 / 代码文件（也可以拖入或粘贴）。开启文件管理 Agent 后，还能让它查看媒体库、搜索文件，或在共享区创建、编辑与整理文件。<br>先从右侧设置服务商与 API Key 开始。</p>` +
     `<div class="ac-suggestions">${examples.map((x) => `<button type="button" class="ac-suggestion" data-ac-suggest="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
 }
 function renderMessages() {
@@ -274,6 +290,73 @@ function setSettingsStatus(message, tone = '') {
   els.settingsStatus.dataset.tone = tone;
 }
 
+function renderPendingAttachments() {
+  if (!els.attachments) return;
+  els.attachments.hidden = S.pending.length === 0;
+  els.attachments.innerHTML = S.pending.map((a) => {
+    if (a.uploading) {
+      return `<div class="ac-attachment ac-attachment-uploading"><span class="ac-att-spinner"></span><span class="ac-att-name">${esc(a.name)}</span><span class="ac-att-kind">上传中…</span></div>`;
+    }
+    const thumb = a.kind === 'image' && a.url ? `<img src="${esc(a.url)}" alt="">` : `<span class="ac-att-icon">${esc(kindLabel(a.kind))}</span>`;
+    return `<div class="ac-attachment">${thumb}<span class="ac-att-name" title="${esc(a.name)}">${esc(a.name)}</span><span class="ac-att-kind">${esc(formatBytes(a.size))}</span><button type="button" data-ac-remove="${esc(a.id)}" aria-label="移除 ${esc(a.name)}">×</button></div>`;
+  }).join('');
+}
+function fileKindHint(file) {
+  const name = String(file.name || '').toLowerCase();
+  if (/\.(jpe?g|png|webp|gif)$/.test(name)) return 'image';
+  if (/\.pdf$/.test(name)) return 'pdf';
+  if (/\.(txt|md|markdown|lrc|json|mjs|js|cjs|css|html?|csv|tsv|log|ini|ya?ml|nfo|srt|vtt|xml|toml|cfg|conf|m3u8?)$/.test(name)) return 'text';
+  return 'other';
+}
+async function handleFiles(files) {
+  const list = Array.from(files || []).filter(Boolean);
+  if (!list.length) return;
+  if (!S.settings) { toast('AI 对话插件尚未就绪。'); return; }
+  const room = 8 - S.pending.length;
+  if (room <= 0) { toast('每轮最多附加 8 个文件。'); return; }
+  S.uploading = true;
+  let added = 0;
+  for (const file of list) {
+    if (added >= room) { toast('每轮最多附加 8 个文件，多余的已忽略。'); break; }
+    if (file.size > 20 * 1024 * 1024) { toast(`${file.name} 超过 20MB，未上传。`); continue; }
+    const tempId = `tmp-${Date.now()}-${added}-${Math.random().toString(36).slice(2)}`;
+    S.pending.push({ id: tempId, name: file.name || 'file', size: file.size, kind: fileKindHint(file), url: '', uploading: true });
+    added += 1;
+    renderPendingAttachments();
+    updateSendState();
+    try {
+      const response = await fetch(`${API}/attachments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || 'file'), 'X-File-Type': file.type || '' },
+        body: file,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.message || `上传失败（${response.status}）`);
+      const idx = S.pending.findIndex((a) => a.id === tempId);
+      if (idx >= 0) S.pending[idx] = data.attachment;
+    } catch (error) {
+      const idx = S.pending.findIndex((a) => a.id === tempId);
+      if (idx >= 0) S.pending.splice(idx, 1);
+      toast(error.message || '附件上传失败');
+    }
+    renderPendingAttachments();
+    updateSendState();
+  }
+  S.uploading = S.pending.some((a) => a.uploading);
+  renderPendingAttachments();
+  updateSendState();
+}
+function removePendingAttachment(id) {
+  const idx = S.pending.findIndex((a) => a.id === id);
+  if (idx < 0) return;
+  const item = S.pending[idx];
+  if (item.uploading) return;
+  S.pending.splice(idx, 1);
+  renderPendingAttachments();
+  updateSendState();
+  fetch(`${API}/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+}
+
 function handleProviderChange() {
   const id = els.provider?.value || 'openai';
   const preset = presetById(id);
@@ -335,9 +418,10 @@ function autoResize() {
 
 async function sendMessage(event) {
   event?.preventDefault();
-  if (S.busy || !S.settings) return;
+  if (S.busy || S.uploading || !S.settings) return;
   const text = (els.input?.value || '').trim();
-  if (!text) return;
+  const ready = S.pending.filter((a) => !a.uploading);
+  if (!text && !ready.length) return;
   if (!S.settings.hasKey) {
     let local = false;
     try { local = ['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0'].includes(new URL(S.settings.baseUrl).hostname.toLowerCase()); } catch {}
@@ -349,14 +433,21 @@ async function sendMessage(event) {
       return;
     }
   }
-  S.messages.push({ role: 'user', content: text, ts: Date.now() });
+  const attachments = ready.map((a) => ({ id: a.id, name: a.name, mime: a.mime, kind: a.kind, size: a.size, url: a.url }));
+  S.messages.push({ role: 'user', content: text, ...(attachments.length ? { attachments } : {}), ts: Date.now() });
+  S.pending = [];
+  renderPendingAttachments();
   saveHistory();
   if (els.input) { els.input.value = ''; autoResize(); }
   S.busy = true;
   renderMessages();
   const started = Date.now();
   try {
-    const payload = S.messages.filter((m) => !m.error && ['user', 'assistant'].includes(m.role)).map((m) => ({ role: m.role, content: m.content }));
+    const payload = S.messages.filter((m) => !m.error && ['user', 'assistant'].includes(m.role)).map((m) => ({
+      role: m.role,
+      content: m.content,
+      ...(m.role === 'user' && Array.isArray(m.attachments) && m.attachments.length ? { attachments: m.attachments.map((a) => a.id) } : {}),
+    }));
     const response = await fetch(`${API}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: payload }) });
     let data = null;
     try { data = await response.json(); } catch {}
@@ -430,6 +521,29 @@ function wire() {
   els.provider?.addEventListener('change', handleProviderChange);
   els.form?.addEventListener('submit', saveSettings);
   els.chatForm?.addEventListener('submit', sendMessage);
+  els.attach?.addEventListener('click', () => els.file?.click());
+  els.file?.addEventListener('change', async () => {
+    if (els.file?.files?.length) await handleFiles(els.file.files);
+    if (els.file) els.file.value = '';
+  });
+  els.attachments?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ac-remove]');
+    if (button) removePendingAttachment(button.dataset.acRemove);
+  });
+  els.chatForm?.addEventListener('dragover', (event) => {
+    if (event.dataTransfer?.types?.includes('Files')) { event.preventDefault(); els.chatForm.classList.add('ac-dragging'); }
+  });
+  els.chatForm?.addEventListener('dragleave', (event) => {
+    if (!els.chatForm.contains(event.relatedTarget)) els.chatForm.classList.remove('ac-dragging');
+  });
+  els.chatForm?.addEventListener('drop', (event) => {
+    event.preventDefault(); els.chatForm.classList.remove('ac-dragging');
+    if (event.dataTransfer?.files?.length) handleFiles(event.dataTransfer.files);
+  });
+  els.input?.addEventListener('paste', (event) => {
+    const files = Array.from(event.clipboardData?.files || []);
+    if (files.length) { event.preventDefault(); handleFiles(files); }
+  });
   els.input?.addEventListener('input', () => { autoResize(); updateSendState(); });
   els.input?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); sendMessage(); }
@@ -480,7 +594,10 @@ function ensureDialog() {
         <section class="ac-main" aria-label="对话">
           <div class="ac-messages" id="ac-messages" aria-live="polite"></div>
           <form class="ac-composer" id="ac-chat-form">
+            <div class="ac-attachments" id="ac-attachments" hidden></div>
             <div class="ac-input-row">
+              <input type="file" id="ac-file" multiple hidden data-no-i18n />
+              <button type="button" class="ac-attach" id="ac-attach" title="添加图片或其他文件" aria-label="添加图片或其他文件">附件</button>
               <textarea id="ac-input" rows="1" placeholder="向 AI 提问，或让它整理共享区文件…" aria-label="输入消息" data-no-i18n></textarea>
               <button class="ef-btn ac-send" type="submit" id="ac-send" disabled>发送</button>
             </div>
@@ -525,6 +642,7 @@ function ensureDialog() {
               <label class="ac-field">系统提示词（附加）
                 <textarea id="ac-system-prompt" rows="3" placeholder="例如：回答时优先给出可执行的步骤，使用中文。" data-no-i18n></textarea>
               </label>
+              <span class="ac-hint">任意文件都可上传（每轮最多 8 个、单个最大 20MB，可拖入或粘贴）。图片（jpg / png / webp / gif）、PDF、文本 / 代码文件会直接作为模型上下文；其他二进制文件可让 Agent 保存到共享区。</span>
               <div class="ac-grid3">
                 <label class="ac-field">Temperature<input id="ac-temperature" type="number" min="0" max="2" step="0.1" /></label>
                 <label class="ac-field">最大输出<input id="ac-max-tokens" type="number" min="16" max="65536" step="16" /></label>
@@ -536,6 +654,7 @@ function ensureDialog() {
               <label class="ac-check"><input id="ac-agent" type="checkbox" /> 启用工具调用（读取媒体库 / 共享区）</label>
               <label class="ac-check"><input id="ac-write" type="checkbox" /> 允许在共享区写入、创建文件夹、移动与导入</label>
               <label class="ac-check"><input id="ac-delete" type="checkbox" /> 允许删除共享区的单个文件（谨慎）</label>
+              <span class="ac-hint">上传附件后，可以让我“把这张图片保存到媒体库”或“把这个文件存到共享区”，Agent 会调用 <code>save_attachment</code>。</span>
               <label class="ac-field">最多工具步数
                 <input id="ac-max-steps" type="number" min="0" max="12" />
               </label>
@@ -563,6 +682,7 @@ function ensureDialog() {
   els = {
     badge: $('#ac-badge'), settingsToggle: $('#ac-settings-toggle'), close: $('#ac-close'),
     messages: $('#ac-messages'), chatForm: $('#ac-chat-form'), input: $('#ac-input'), send: $('#ac-send'),
+    attach: $('#ac-attach'), file: $('#ac-file'), attachments: $('#ac-attachments'),
     context: $('#ac-context'), clearChat: $('#ac-clear'), form: $('#ac-settings-form'), sideClose: $('#ac-settings-close'),
     provider: $('#ac-provider'), baseUrl: $('#ac-base-url'), protocol: $('#ac-protocol'), model: $('#ac-model'), modelList: $('#ac-models'),
     key: $('#ac-key'), clearKey: $('#ac-clear-key'), keyState: $('#ac-key-state'), keyHelp: $('#ac-key-help'),
@@ -581,6 +701,7 @@ export function openAiChat() {
     dialog.showModal();
     setSettingsOpen(window.innerWidth > 900);
     if (!S.loaded) loadBootstrap(); else fillForm();
+    renderPendingAttachments();
     renderMessages();
     updateContext(); updateSendState();
     setTimeout(() => els.input?.focus(), 60);

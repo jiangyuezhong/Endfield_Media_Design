@@ -9,6 +9,8 @@
 
 ![AI 对话手机界面](screens/381-ai-chat-mobile.png)
 
+![AI 对话附件上传与图片预览](screens/382-ai-chat-attachments.png)
+
 ## 1. 安装与使用
 
 1. 打开本机后台 `http://127.0.0.1:8788` →「插件」→ 安装 `plugins/ai-chat.mjs`，或把文件放进 `extensions/ai-chat.mjs`，然后重启 EFMD 服务。
@@ -105,6 +107,7 @@ API Key 只写入服务器本机 `config.json` 的 `aiChat.apiKey`，面板的 `
 | `list_files` | 列目录（可按 `recursive`，最多 4 层；默认 80 条，最多 200 条） | library / shared |
 | `search_files` | 按文件名搜索，可筛 `image/audio/video/text/other` | library / shared / all |
 | `read_text_file` | 读取文本（`.txt/.md/.lrc/.json/.mjs/.css/.html/.csv/.log` 等）；默认 16KB、最多 64KB；拒绝二进制 | library / shared |
+| `save_attachment` | 把用户上传的附件按 `attachment_id` 保存到指定目录：shared 可存任意文件；library 只接受图片 / 音频 / 视频 / LRC 并触发扫描；默认不覆盖、重名自动编号 | 写入操作，需 `allowWrite` |
 | `write_text_file` | 创建 / 覆盖 / 追加 UTF-8 文本，最多 240KB | 仅 shared；`allowWrite` |
 | `create_folder` | 递归创建文件夹 | 仅 shared；`allowWrite` |
 | `move_file` | 移动或重命名；目标存在默认拒绝，`overwrite=true` 才能覆盖文件 | 仅 shared；`allowWrite` |
@@ -119,14 +122,31 @@ API Key 只写入服务器本机 `config.json` 的 `aiChat.apiKey`，面板的 `
 - 删除默认关闭（`allowDelete=false`），且必须同时允许写入；删除只接受单个普通文件，不接受目录。工具调用错误会以 JSON `{ok:false,error}` 回传模型而不是崩溃。
 - 模型上下文中只带工具结果，工具调用参数与结果在界面展示为 `<details>` 追踪（最多保留 1200 字符结果摘要）。
 
-## 6. API（`/api/ext/ai-chat`）
+## 6. 附件上传（图片与其他文件）
+
+输入框左侧「附件」按钮（隐藏的 `<input type=file multiple>`）可上传任意文件，也支持拖入或粘贴剪贴板文件。每轮最多 **8 个**、单个最大 **20MB**；上传中显示转圈和文件名，上传完成后显示图片缩略图或文件 chip，点 `×` 可移除并删除临时附件。
+
+- 上传走 `POST /api/ext/ai-chat/attachments`（raw body，`Content-Type: application/octet-stream`，`X-File-Name`（URL 编码）、`X-File-Type`（原始 MIME）），**不经过全局 `express.json`**；附件存到 `ctx.dirs.data/ai-chat/attachments/<id>.bin` 与 `<id>.json`。
+- 服务端按扩展名分类：`image`（jpg/jpeg/png/webp/gif）、`pdf`、`text`（txt/md/lrc/json/mjs/js/cjs/css/html/csv/log/ini/yaml/xml/toml/srt/vtt 等）与 `other`。
+- 发送聊天时客户端仅提交 `attachments:[id…]`；服务端重新读取文件并转换成上游协议内容：
+  - **OpenAI 协议**：图片 → `image_url` data URL；PDF → Chat Completions 的 `file` 内容块（`file_data: data:application/pdf;base64,…`）；文本 → 带文件名 / id 的 text 块（单文件最多 16k 字符、整轮约 48k，超出截断）。
+  - **Anthropic 协议**：图片 → `image` base64 块；PDF → `document` base64 块；文本 → text 块。
+  - 其他二进制 → 仅提供 `name / mime / size / id` 说明，模型可用 `save_attachment` 将其保存到共享区；**不会自动改写或清理原始上传文件**。
+- 附件 id 列在消息内容标注 `[图片附件: 文件名 | id=… | …]` 中，因此用户可以直接说“把这张图片存到媒体库”或“把这个文件放共享区”，Agent 会调用 `save_attachment`（省略路径用原文件名，重名自动编号；默认不覆盖，`overwrite=true` 才覆盖）。
+- 历史中保留附件元数据与 `/api/ext/ai-chat/attachments/<id>` URL，刷新后图片预览仍可显示；附件存于服务器本地 data 目录，不发往除所选模型服务商以外的任何位置。`GET /attachments/:id` 用于缩略图 / 下载，`DELETE /attachments/:id` 删除临时文件。
+- **模型兼容性**：图片输入与 PDF 文件块依赖具体模型是否支持（例如部分纯文本 DeepSeek 模型可能不接受图片 / PDF；OpenAI 兼容代理是否转发 `file` 块也取决于代理）。如上游不支持，会把上游错误提示显示在聊天中，可改用支持多模态的模型 / Anthropic 预设，或关闭 Agent 后只用文本文件。
+
+## 7. API（`/api/ext/ai-chat`）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/bootstrap` | `presets` + 脱敏 `settings` + `rate` + `stats` + 已启用 `tools` + `defaults` |
 | GET | `/settings` | 脱敏设置、`rate`、`stats`（含 `hasKey` / `apiKeyHint`，从不返回 `apiKey`） |
 | PUT | `/settings` | 保存设置；`apiKey` 留空或省略保持原 Key；`clearApiKey:true` 清除 Key；非法 Base URL / 空模型返回 400 |
-| POST | `/chat` | `{messages:[{role:'user'|'assistant',content:'…'}]}`；服务器自行运行工具循环，返回 `{reply,trace,usage,model,provider,protocol,rate,stats}` |
+| POST | `/attachments` | raw 上传（≤20MB），返回 `{attachment:{id,name,mime,kind,size,url}}` |
+| GET | `/attachments/:id` | 读取已上传附件（图片预览 / 下载） |
+| DELETE | `/attachments/:id` | 删除附件文件与元数据 |
+| POST | `/chat` | `{messages:[{role:'user'|'assistant',content:'…',attachments?:[id]}]}`；服务器自行运行工具循环，返回 `{reply,trace,usage,model,provider,protocol,rate,stats}` |
 | POST | `/usage/reset` | 清零限流窗口与内存用量统计 |
 
 它也出现在本机后台的插件配置表单中（`fields`：provider / baseUrl / model / apiKey / systemPrompt / ratePerMinute / ratePerHour）。完整高级选项（Temperature、Agent 开关、工具步数等）在聊天面板右侧设置。
@@ -137,27 +157,28 @@ API Key 只写入服务器本机 `config.json` 的 `aiChat.apiKey`，面板的 `
 - **Anthropic 协议**：`POST {baseUrl}/v1/messages`（若 baseUrl 已以 `/v1` 结尾则 `/messages`），`x-api-key` + `anthropic-version: 2023-06-01`；`system` 独立传，`tools` 使用 `input_schema`；工具调用时回传 assistant content 块数组，再发送 user `tool_result` 块数组（包含 `is_error`）。
 - 上游错误保留状态码并映射为用户可读中文（401/403/404/429/5xx）；超时 504。
 
-## 7. 聊天界面
+## 8. 聊天界面
 
 - 桌面双栏：左侧消息 / 底部输入框，右侧设置面板；手机上设置面板从右侧滑入，覆盖聊天区，可通过「设置 / 收起」切换。
 - 消息渲染：助手回复支持轻量 Markdown（标题、粗体、列表、代码块、引用、行内代码、http(s) 链接）；先 HTML 转义再生成标记，模型输出不能注入页面 HTML。
-- 对话记录存在浏览器 `localStorage['efmd.aiChat.history.v1']`，最多保留最近 80 条；刷新仍在，换浏览器不同步；「清空对话」清空。只发送 user/assistant 文本，错误气泡不会回传给上游。
+- 对话记录存在浏览器 `localStorage['efmd.aiChat.history.v1']`，最多保留最近 80 条（含附件元数据 / URL）；刷新仍在，换浏览器不同步；「清空对话」清空。只发送 user/assistant 文本与附件 id，错误气泡不会回传给上游。
 - 触屏 / 手机：Enter 发送，Shift+Enter 换行；中文输入法 composition 期间不会误发送；输入框自动增高（46–180px）。
 - 面板在打开时懒加载 `/bootstrap`，不阻塞主页面启动；关闭后再次打开保持设置 / 历史。当前主题的 `--ef-paper` / `--ef-ink` / `--ef-signal` / `--ef-font-*` 变量会自动套用浅色 / 深色和主题配色。
 
-## 8. 测试与限制
+## 9. 测试与限制
 
 已用本地 mock 上游验证：
 
 - OpenAI `chat/completions` 列表 / 搜索 / 读 / 写 / 建目录 / 移动 / 导入 / 删除工具循环与鉴权头；Anthropic `/v1/messages` 的 `x-api-key`、`anthropic-version`、`tool_use` / `tool_result`。
 - 工具越界（`../config.json`）被 `bad_path` 拒绝；删除默认不可用、开启 `allowDelete` 后才能删；关闭 Agent 后不发送 `tools` 并加入“未启用文件工具”提示。
 - 限流：每分钟 1 次时第二次 `429 rate_limited` + `Retry-After`；重置后可继续。
-- UI：1440×1000 与 390×844 面板可打开、设置可保存、Key 脱敏、聊天回复与 Markdown / usage 渲染、手机设置抽屉无横向溢出；截图见 `screens/380-ai-chat.png`、`screens/381-ai-chat-mobile.png`。
+- 附件：文本 / PNG / PDF raw 上传与 GET 读取；OpenAI `image_url` + PDF `file` + 文本块；Anthropic `image` + `document` + 文本块；`save_attachment` 到 library / shared；附件删除；仅附件无文字的消息。
+- UI：1440×1000 与 390×844 面板可打开、设置可保存、Key 脱敏、聊天回复与 Markdown / usage 渲染、附件选择 / 上传 chip / 图片预览 / 发送后消息渲染、手机设置抽屉无横向溢出；截图见 `screens/380-ai-chat.png`、`screens/381-ai-chat-mobile.png`。
 
 当前限制（第一版）：
 
 - 非流式响应：工具循环需要完整 JSON，所以界面在请求期间显示“正在思考”；一次请求可能因工具多轮而耗时较长，受 `requestTimeoutMs` 与 `maxToolSteps` 限制。
 - 历史为客户端本地保存，不跨设备 / 浏览器同步；不做多会话管理或服务端持久化。
-- 不支持图片输入 / 附件 / 多模态；不支持直接编辑媒体库文件（只读）；自定义 OpenAI 兼容服务若不支持 tools，请关闭 Agent 或换支持 function calling 的模型。
+- 任意文件都可上传，但只有图片 / PDF / 文本类会送入模型；其他二进制（如 docx / xlsx / zip）只显示元数据并可交给 Agent 保存到共享区，不会在服务端解析正文。图片 / PDF 是否被上游模型接受取决于服务商与模型；自定义 OpenAI 兼容服务若不支持 tools，请关闭 Agent 或换支持 function calling 的模型。
 - 预设模型名随服务商更新可能过期，模型输入框可直接填写当前可用名称。
 - 插件在主进程内运行，Key 与请求由插件处理；只应从可信来源安装插件并保护好本机 `config.json`。本机后台（仅回环）的插件配置页会比网页面板拥有更高本机权限，需同一台可信电脑使用。

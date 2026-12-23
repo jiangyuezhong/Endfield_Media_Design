@@ -610,6 +610,7 @@ APK 构建需要 JDK 17 与 Android SDK 35（build-tools 35、platform 35），�
 ## 接口与扩展
 
 - HTTP 接口文档：[`docs/API.md`](docs/API.md)，机器可读描述在 `/api/openapi.json`。
+- IPv6 / 双栈访问：[`docs/IPV6.md`](docs/IPV6.md) — 默认 `host: "::"` 同时监听 IPv4 与 IPv6，`/api/info` 与连接页显示带方括号的 IPv6 地址，UDP 发现同时支持 UDP4 / UDP6，Android 客户端可手动输入 `http://[fd00::1]:8787`。
 - 主题系统：[`docs/THEMES.md`](docs/THEMES.md) — 导入 `.efmdtheme`，自定义配色/字体/背景/导航位置/歌词样式/播放器与视频外观/自定义 CSS·JS；还可用 `navigation.entries` 编辑侧边栏 / 手机底栏入口（改名、隐藏、排序、分组），在主题页直接编辑 JSON 入口，或一键关闭主题特效（安卓 WebView 性能模式）。主题页始终可以「恢复默认主题」，坏主题可用 `/?theme=default` 逃生。
 - **网页头部品牌图标**：使用与 Android 桌面相同的 EFMD 字母应用图标（`/assets/icon-192.png` / `icon-512.png`）；favicon、Apple 主屏图标与 PWA `manifest` 图标也统一为同一个应用图标。主题的圆角 / 光环装饰仍保留。
 - **主题编辑器（`/themes/editor`）**：主题页右上角「打开主题编辑器」新建主题，或点已安装主题的「编辑」。表单可改 tokens / 深浅色 / 背景与封面（图片上传）/ 字体（woff2 / ttf 上传）/ 布局 / 歌词 / 频谱 / 视频 / 导航 JSON / 自定义 CSS·JS；右侧静态实时预览支持桌面 1440、手机 390、首页 / 播放器 / 正在播放、夜间预览。可「仅保存」「保存并启用」「导出 .efmdtheme」；修改 ID 保存为副本时自动改写 CSS / JS 的主题作用域选择器。

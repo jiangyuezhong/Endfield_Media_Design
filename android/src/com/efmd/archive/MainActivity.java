@@ -263,8 +263,10 @@ public class MainActivity extends Activity {
         if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
         String host = uri.getHost();
         if (host == null || host.isEmpty()) return null;
+        if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
         boolean secure = "https".equalsIgnoreCase(scheme);
-        StringBuilder out = new StringBuilder(scheme.toLowerCase()).append("://").append(host);
+        String urlHost = host.contains(":") ? "[" + host.replace("%", "%25") + "]" : host;
+        StringBuilder out = new StringBuilder(scheme.toLowerCase()).append("://").append(urlHost);
         int port = uri.getPort();
         if (port > 0) out.append(':').append(port);
         else if (!secure) out.append(":8787");
@@ -279,10 +281,14 @@ public class MainActivity extends Activity {
 
     private boolean isPrivateHost(String host) {
         String h = host == null ? "" : host.toLowerCase();
+        if (h.startsWith("[") && h.endsWith("]")) h = h.substring(1, h.length() - 1);
+        if (h.contains("%")) h = h.substring(0, h.indexOf('%'));
         return h.equals("localhost") || h.equals("127.0.0.1") || h.equals("::1")
                 || h.matches("^10\\.\\d+\\.\\d+\\.\\d+$")
                 || h.matches("^192\\.168\\.\\d+\\.\\d+$")
                 || h.matches("^172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+$")
+                || h.matches("^fe[89ab][0-9a-f]{1,3}:.*")
+                || h.matches("^f[cd][0-9a-f]{2}:.*")
                 || h.endsWith(".local");
     }
 
@@ -307,7 +313,7 @@ public class MainActivity extends Activity {
     private void connect(String rawUrl) {
         String url = normalizeUrl(rawUrl);
         if (url == null) {
-            toast("地址格式不对。写成 192.168.1.5:8787 或 https://你的域名。");
+            toast("地址格式不对。写成 192.168.1.5:8787、[fd00::1]:8787 或 https://你的域名。");
             return;
         }
         Uri uri = Uri.parse(url);

@@ -15,6 +15,7 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - Six UI languages (zh/en/ja/fr/de/ru), with AI-translated locales marked in the selector.
 - Android 15 system bar/edge-to-edge fix; light/dark bars sync with the in-app theme.
 - New EFMD launcher icon, adaptive icon, PWA icons, favicon and Windows installer icon.
+- IPv6 / dual-stack networking: HTTP listens on `::` with `ipv6Only:false` and falls back to `0.0.0.0` when IPv6 is unavailable; UDP discovery runs on both UDP4 and UDP6; `/api/info` / connect page expose bracketed IPv6 addresses; Android client accepts `http://[fd00::1]:8787` and discovers global/ULA IPv6 candidates. See `docs/IPV6.md`.
 
 ## 插件与新增内容（v1.1.x）
 

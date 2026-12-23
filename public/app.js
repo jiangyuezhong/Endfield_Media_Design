@@ -4719,12 +4719,15 @@ async function renderConnectPage() {
   const p = total ? done / total : 0;
   const primaryAddress = info.primaryAddress || '';
   const addresses = [...(info.addresses || [])].sort((a, b) => Number(b.address === primaryAddress) - Number(a.address === primaryAddress));
+  const addressHost = (a) => a.host || (String(a.address || '').includes(':') ? `[${String(a.address).replace(/%/g, '%25')}]` : a.address);
   const inApp = Boolean(window.EFMD);
   const apk = Boolean(window.EFMD || window.EFMD_NATIVE);
   const monet = nativeMonetPalette();
   const activeAccent = currentAccent();
   const secureContext = location.protocol === 'https:';
-  const privateHost = /^(localhost|127\.0\.0\.1|::1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(location.hostname) || location.hostname.endsWith('.local');
+  const hostName = String(location.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
+  const privateHost = /^(localhost|127\.0\.0\.1|::1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(hostName)
+    || /^fe[89ab][0-9a-f]:/i.test(hostName) || /^f[cd][0-9a-f]{2}:/i.test(hostName) || hostName.endsWith('.local');
   const apkUrl = '/download/EFMD-Archive.apk';
 
   app.innerHTML = `
@@ -4748,7 +4751,7 @@ async function renderConnectPage() {
               <button class="ef-btn small" type="button" id="copy-origin">复制</button>
             </div>
             <ul class="kv-list" style="margin-top:0.9rem">
-              <li><span>局域网地址</span><b>${addresses.length ? addresses.map((a) => `${a.address === primaryAddress ? '<span class="ef-state is-alert" style="vertical-align:0">推荐</span> ' : ''}${a.address}:${info.port}`).join('<br />') : '未检测到内网地址'}</b></li>
+              <li><span>局域网地址</span><b>${addresses.length ? addresses.map((a) => `${a.address === primaryAddress ? '<span class="ef-state is-alert" style="vertical-align:0">推荐</span> ' : ''}${esc(addressHost(a))}:${info.port}${a.family === 'IPv6' ? ' <span class="ef-field">IPv6</span>' : ''}`).join('<br />') : '未检测到内网地址'}</b></li>
               <li><span>自动发现</span><b>UDP ${info.discoveryPort} │ EFMD_DISCOVER_V1</b></li>
               <li><span>媒体库目录</span><b>${esc(info.libraryPath || info.library || '—')}</b></li>
               <li><span>文件统计</span><b>${count(info.counts?.collections)} 个文件夹 │ ${count(info.counts?.images)} 张图像 │ ${count(info.counts?.tracks)} 首音乐</b></li>
@@ -4785,7 +4788,7 @@ async function renderConnectPage() {
 
           <section class="panel">
             <h2>手机与安卓客户端</h2>
-            <p class="ef-empty" style="margin-top:0">同一 Wi-Fi 下，安卓客户端会向局域网广播发现请求；服务器应答后，客户端自动打开当前地址，不需要记住 IP。</p>
+            <p class="ef-empty" style="margin-top:0">同一局域网下，安卓客户端会向局域网广播发现请求；服务器应答后，客户端自动打开当前地址。手动连接也可直接输入 IPv6 地址，例如 <code>http://[fd00::1]:8787</code>。</p>
             <div class="apk-box">
               <h3>EFMD Archive for Android</h3>
               ${inApp
@@ -4800,7 +4803,7 @@ async function renderConnectPage() {
         <div>
           <section class="panel">
             <h2>发现协议</h2>
-            <p class="ef-empty" style="margin-top:0">客户端向 UDP 端口 ${info.discoveryPort} 广播一句纯文本；服务端从同一端口回复一段 JSON，里面带有实际 HTTP 端口。</p>
+            <p class="ef-empty" style="margin-top:0">客户端向 UDP 端口 ${info.discoveryPort} 广播一句纯文本；服务端从同一端口回复一段 JSON，里面带有实际 HTTP 端口与 IPv4 / IPv6 地址。HTTP 服务默认双栈监听（IPv4 + IPv6）。</p>
             <pre style="margin:0.8rem 0 0;padding:0.75rem;border:1px solid var(--ef-rule);background:var(--ef-paper);overflow:auto;font:0.72rem/1.7 var(--ef-font-mono)">→ EFMD_DISCOVER_V1
 ← {"service":"efmd","port":${info.port},"addresses":[...]}</pre>
             <p class="ef-field" style="margin-top:0.7rem">服务器 IP 改变后，重启服务即可；客户端每次打开都会重新询问。</p>

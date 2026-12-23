@@ -336,10 +336,10 @@
     <section class="manual">
       <label for="manual">电脑的局域网地址</label>
       <div class="manual-row">
-        <input id="manual" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-domain.example 或 192.168.1.5:8787" />
+        <input id="manual" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.5:8787、[fd00::1]:8787 或 https://your-domain.example" />
         <button type="button" id="manual-go">连接</button>
       </div>
-      <p>HTTP 默认端口 8787；HTTPS 默认 443。内网穿透可以直接填 https://你的域名。使用 HTTP 明文或证书异常时会显示安全警告。</p>
+      <p>HTTP 默认端口 8787；HTTPS 默认 443。支持 IPv6 字面量（需方括号，例如 <code>http://[fd00::1]:8787</code>）。内网穿透可以直接填 https://你的域名。使用 HTTP 明文或证书异常时会显示安全警告。</p>
     </section>
   </main>
   <footer class="foot">

@@ -48,8 +48,23 @@ public final class DiscoveryClient {
         }
 
         public String getUrl() {
-            return scheme + "://" + host + ":" + port;
+            return scheme + "://" + urlHost(host) + ":" + port;
         }
+    }
+
+    static String urlHost(String host) {
+        String h = host == null ? "" : host;
+        if (h.startsWith("[")) return h;
+        if (h.contains(":")) return "[" + h.replace("%", "%25") + "]";
+        return h;
+    }
+
+    private static boolean usableIpv6Candidate(String value) {
+        if (value == null) return false;
+        String h = value.trim().toLowerCase();
+        if (!h.contains(":") || h.startsWith("::") || h.startsWith("fe80:") || h.startsWith("fe9")
+                || h.startsWith("fea") || h.startsWith("feb") || h.startsWith("2001:0:")) return false;
+        return true;
     }
 
     /**
@@ -118,6 +133,18 @@ public final class DiscoveryClient {
                     String name = json.optString("name", "EFMD ARCHIVE");
                     String version = json.optString("version", "");
                     found.put(key, new Server(host, port, name, version, scheme));
+                    // The IPv4 broadcast reply also carries the server's IPv6
+                    // addresses. Expose usable global/ULA IPv6 candidates so
+                    // the client can connect over IPv6 when the LAN supports it.
+                    org.json.JSONArray addresses = json.optJSONArray("addresses");
+                    if (addresses != null) {
+                        for (int i = 0; i < addresses.length(); i++) {
+                            String candidate = addresses.optString(i, "");
+                            if (!usableIpv6Candidate(candidate)) continue;
+                            String v6key = scheme + "://" + urlHost(candidate) + ":" + port;
+                            if (!found.containsKey(v6key)) found.put(v6key, new Server(candidate, port, name, version, scheme));
+                        }
+                    }
                 } catch (SocketTimeoutException ignored) {
                     // keep asking until the deadline
                 } catch (Exception ignored) {

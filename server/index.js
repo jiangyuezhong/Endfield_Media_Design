@@ -33,7 +33,7 @@ function readConfig() {
     library: path.resolve(process.env.EFMD_LIBRARY || arg('library') || file.library || path.join(ROOT, 'library')),
     port: Number(process.env.EFMD_PORT || arg('port') || file.port || 8787),
     name: process.env.EFMD_NAME || file.name || 'EFMD ARCHIVE',
-    host: file.host || '0.0.0.0',
+    host: process.env.EFMD_HOST || file.host || '::',
     tlsCert: process.env.EFMD_TLS_CERT || arg('tls-cert') || file.tls?.cert || file.tlsCert || null,
     tlsKey: process.env.EFMD_TLS_KEY || arg('tls-key') || file.tls?.key || file.tlsKey || null,
     publicUrl: process.env.EFMD_PUBLIC_URL || file.publicUrl || null,
@@ -354,11 +354,33 @@ app.delete('/api/themes/:id', async (req, res) => {
   }
 });
 
+function formatUrlHost(address, scope = '') {
+  let host = String(address || '');
+  if (host.startsWith('[')) return host;
+  if (!host.includes(':')) return host;
+  if (!host.includes('%') && scope !== '' && scope !== null && scope !== undefined) host += `%${scope}`;
+  // Brackets are required for IPv6 literals in URLs; percent-encode the zone id
+  // (fe80::1%12 becomes [fe80::1%2512]).
+  return `[${host.replace(/%/g, '%25')}]`;
+}
+
 function addresses() {
   const out = [];
   for (const [iface, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {
-      if (a.family === 'IPv4' && !a.internal) out.push({ iface, address: a.address });
+      if (a.internal) continue;
+      const v6 = a.family === 'IPv6' || a.family === 6;
+      const v4 = a.family === 'IPv4' || a.family === 4;
+      if (!v6 && !v4) continue;
+      const address = String(a.address || '');
+      const scope = v6 ? (a.scopeid || a.scope || '') : '';
+      out.push({
+        iface,
+        address,
+        family: v6 ? 'IPv6' : 'IPv4',
+        ...(v6 ? { linkLocal: /^fe[89ab]/i.test(address), ...(scope !== '' ? { scope } : {}) } : {}),
+        host: formatUrlHost(address, scope),
+      });
     }
   }
   return out;
@@ -366,8 +388,10 @@ function addresses() {
 
 function primaryAddress() {
   const all = addresses();
-  const privateOne = all.find((a) => /^192\.168\./.test(a.address)) || all.find((a) => /^10\./.test(a.address)) || all.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a.address));
-  return (privateOne || all[0] || { address: '127.0.0.1' }).address;
+  const v4 = all.filter((a) => a.family === 'IPv4');
+  const v6 = all.filter((a) => a.family === 'IPv6' && !a.linkLocal);
+  const privateOne = v4.find((a) => /^192\.168\./.test(a.address)) || v4.find((a) => /^10\./.test(a.address)) || v4.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a.address));
+  return (privateOne || v4[0] || v6[0] || all[0] || { address: '127.0.0.1' }).address;
 }
 
 const sendBuf = (res, buf, mime, maxAge = 3600) => {
@@ -927,12 +951,16 @@ let actualPort = config.port;
 let server;
 let attempts = 0;
 let adminServer = null;
+let currentHost = config.host;
+let triedIpv4Fallback = false;
 
 function listen(port) {
   try {
+    const listenOptions = { port, host: currentHost };
+    if (String(currentHost).includes(':')) listenOptions.ipv6Only = false;
     server = secure
-      ? https.createServer({ cert: fs.readFileSync(config.tlsCert), key: fs.readFileSync(config.tlsKey) }, app).listen(port, config.host, onListening)
-      : app.listen(port, config.host, onListening);
+      ? https.createServer({ cert: fs.readFileSync(config.tlsCert), key: fs.readFileSync(config.tlsKey) }, app).listen(listenOptions, onListening)
+      : app.listen(listenOptions, onListening);
   } catch (error) {
     console.error(`TLS startup failed: ${error.message}`);
     process.exit(1);
@@ -964,7 +992,8 @@ function listen(port) {
     console.log(`│ EFMD ARCHIVE  ${String(VERSION).padEnd(42)}│`);
     console.log(`│ 媒体库  ${config.library.slice(-44).padEnd(44)}│`);
     console.log(`│ 本机    ${scheme}://127.0.0.1:${String(actualPort).padEnd(36)}│`);
-    for (const a of all) console.log(`│ 内网    ${scheme}://${a.address}:${actualPort}`.padEnd(60) + '│');
+    if (String(currentHost).includes(':')) console.log(`本机 IPv6 ${scheme}://[::1]:${actualPort}`);
+    for (const a of all) console.log(`│ 内网    ${scheme}://${a.host || a.address}:${actualPort}`.padEnd(60) + '│');
     if (config.publicUrl) console.log(`│ 公网    ${String(config.publicUrl).padEnd(48)}│`);
     console.log(`│ 发现    UDP ${DISCOVERY_PORT}  ${'EFMD_DISCOVER_V1'.padEnd(31)}│`);
     console.log(`└${line}┘`);
@@ -978,7 +1007,12 @@ function listen(port) {
     });
   }
   server.on('error', (e) => {
-    if (e.code === 'EADDRINUSE' && attempts < 10) {
+    if (['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'EINVAL'].includes(e.code) && currentHost === '::' && !triedIpv4Fallback) {
+      triedIpv4Fallback = true;
+      currentHost = '0.0.0.0';
+      console.log(`IPv6 bind unavailable (${e.code}), falling back to IPv4 0.0.0.0`);
+      setTimeout(() => listen(port), 120);
+    } else if (e.code === 'EADDRINUSE' && attempts < 10) {
       attempts += 1;
       console.log(`port ${port} busy, trying ${port + 1}`);
       setTimeout(() => listen(port + 1), 120);

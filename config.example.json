@@ -1,6 +1,7 @@
 {
   "library": "library",
   "port": 8787,
+  "host": "::",
   "name": "EFMD ARCHIVE",
   "publicUrl": "https://efmd.example.com",
   "tls": {

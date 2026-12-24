@@ -2,7 +2,16 @@
 
 EFMD 的 HTTP 服务、UDP 发现、连接页和 Android 客户端都已加入 IPv6 支持。
 
-![连接页同时列出 IPv4 与 IPv6 地址](screens/383-ipv6-connect.png)
+## EUI-64 地址隐藏（隐私）
+
+由网卡 MAC 推导的 **EUI-64** IPv6 接口标识（接口 ID 的第 3、4 字节为 `ff:fe`）默认**不对外发布**：
+
+- `server/index.js` 的 `addresses()` 在源头丢弃 EUI-64 IPv6（包括全球地址与 `fe80::` 链路本地地址），因此不会进入 `/api/info`、连接页、UDP 发现回复、`/api/ping` 相关列表和启动日志。
+- 临时 / 隐私扩展生成的随机 IPv6 接口 ID、以及 ULA 地址仍正常显示（如果路由器分配）。
+- Android `DiscoveryClient` 也会对发现回复里的 IPv6 候选再做一次 EUI-64 过滤，避免旧服务端或第三方回复把 MAC 推导地址带入客户端列表。
+- 如果网络只有 EUI-64 地址而没有隐私地址，列表里就不会出现 IPv6 地址（这是有意行为）；可在操作系统 / 路由器开启 IPv6 隐私扩展，或使用手动的隐私 / ULA 地址。
+
+实现检测：把 IPv6 展开成 8 个 16 位分组，取接口 ID 的 `fffe` 中间字节；IPv4-mapped 地址不会被误判为 EUI-64。
 
 ## 1. 服务端默认双栈监听
 

@@ -16,6 +16,7 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - Android 15 system bar/edge-to-edge fix; light/dark bars sync with the in-app theme.
 - New EFMD launcher icon, adaptive icon, PWA icons, favicon and Windows installer icon.
 - IPv6 / dual-stack networking: HTTP listens on `::` with `ipv6Only:false` and falls back to `0.0.0.0` when IPv6 is unavailable; UDP discovery runs on both UDP4 and UDP6; `/api/info` / connect page expose bracketed IPv6 addresses; Android client accepts `http://[fd00::1]:8787` and discovers global/ULA IPv6 candidates. See `docs/IPV6.md`.
+- **IPv6 privacy filter**: MAC-derived EUI-64 IPv6 addresses (interface ID containing `ff:fe`) are dropped in `server/index.js` before `/api/info`, connect page, UDP discovery replies and startup logs; Android `DiscoveryClient` applies the same filter to candidate addresses so old/third-party replies cannot leak them. Privacy-extension / ULA addresses remain available; see `docs/IPV6.md`.
 
 ## 插件与新增内容（v1.1.x）
 

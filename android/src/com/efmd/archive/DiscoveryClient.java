@@ -64,7 +64,19 @@ public final class DiscoveryClient {
         String h = value.trim().toLowerCase();
         if (!h.contains(":") || h.startsWith("::") || h.startsWith("fe80:") || h.startsWith("fe9")
                 || h.startsWith("fea") || h.startsWith("feb") || h.startsWith("2001:0:")) return false;
+        if (isEui64Ipv6(h)) return false;
         return true;
+    }
+
+    private static boolean isEui64Ipv6(String value) {
+        try {
+            String h = value.replaceAll("%.*$", "");
+            byte[] bytes = InetAddress.getByName(h).getAddress();
+            // Interface ID bytes 3 and 4 are ff:fe for MAC-derived EUI-64.
+            return bytes.length == 16 && (bytes[11] & 0xff) == 0xff && (bytes[12] & 0xff) == 0xfe;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     /**

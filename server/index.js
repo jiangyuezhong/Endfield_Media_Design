@@ -364,6 +364,27 @@ function formatUrlHost(address, scope = '') {
   return `[${host.replace(/%/g, '%25')}]`;
 }
 
+function isEui64IPv6(address) {
+  let value = String(address || '').toLowerCase().split('%')[0];
+  if (!value.includes(':')) return false;
+  if (value.includes('.')) {
+    const last = value.slice(value.lastIndexOf(':') + 1);
+    const v4 = last.split('.').map((x) => Number(x));
+    if (v4.length !== 4 || v4.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return false;
+    value = value.slice(0, value.lastIndexOf(':') + 1) + ((v4[0] << 8) | v4[1]).toString(16) + ':' + ((v4[2] << 8) | v4[3]).toString(16);
+  }
+  const halves = value.split('::');
+  if (halves.length > 2) return false;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return false;
+  const groups = [...left, ...Array(missing).fill('0'), ...right].map((g) => g.padStart(4, '0'));
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{4}$/.test(g))) return false;
+  // EUI-64 interface identifiers embed the MAC as xx:xx:xx:ff:fe:xx:xx:xx.
+  return groups.slice(4).join('').slice(6, 10) === 'fffe';
+}
+
 function addresses() {
   const out = [];
   for (const [iface, list] of Object.entries(os.networkInterfaces())) {
@@ -373,6 +394,8 @@ function addresses() {
       const v4 = a.family === 'IPv4' || a.family === 4;
       if (!v6 && !v4) continue;
       const address = String(a.address || '');
+      // Never publish MAC-derived EUI-64 IPv6 addresses (global or link-local).
+      if (v6 && isEui64IPv6(address)) continue;
       const scope = v6 ? (a.scopeid || a.scope || '') : '';
       out.push({
         iface,

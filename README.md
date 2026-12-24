@@ -274,7 +274,7 @@ APK 只加载你选择的内网服务地址；不包含账号系统，也不上�
 - 内置 `EFMD_NATIVE` 原生桥，连接页可读取 Material You / 莫奈色；不支持时默认琥珀。
 - 连接页的 **外观 / 配色** 还提供 8 套预设和自定义颜色；这些在 APK 和网页端都可用。
 - 内置文件管理、MIDI 可视化、音频转换页面；上传图片/音频/LRC 进 `/sdcard/EFMD/library`，其他文件进 `/sdcard/EFMD/files`。
-- 内置 `public/`、`RhineLab/dist`、server bundle 和 Node 项目；首次启动会解压到应用私有目录。
+- 内置 `public/`、`RhineLab/dist`、server bundle 和 Node 项目；首次启动会解压到应用私有目录。更新 Server APK 时 `AssetExtractor` 会保留 `config.json`、`security.json`、`notes.json`、`themes/`、`extensions/`、`data/` 与 `plugins/`，登录账号、API Key、主题、插件、笔记和 AI 上传附件不会因升级丢失。
 - `/files` 的共享上传写到 `/sdcard/EFMD/files/`；安装包下载里只带客户端 APK，Server APK/EXE 标记为仅 Windows 服务提供。
 - Android 端没有 `sharp` 原生模块：缩略图/封面直接回退到原图，尺寸用纯 JS `image-size` 读取；HEIC/TIFF 不转码。
 - 约 **100 MB**，只包含 `arm64-v8a`，面向 Android 24+。

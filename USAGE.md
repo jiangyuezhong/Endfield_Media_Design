@@ -413,7 +413,14 @@ http://127.0.0.1:8788/
 
 切到后台后，前台服务会继续运行。
 
-### 4.7 Server APK 的限制
+### 4.7 息屏播放与锁屏歌曲信息
+
+- 两个安卓 APK（`EFMD-Archive.apk` 与 `EFMD-Server.apk`）在播放音乐时都会启动原生 `PlaybackService`（`mediaPlayback` 前台服务）。
+- 锁屏、通知栏媒体卡片与蓝牙耳机/媒体按键显示当前歌曲标题、作者、专辑、封面，并可播放/暂停、上一首/下一首、拖动进度；操作会回传到网页播放器。
+- 播放中持有 `PARTIAL_WAKE_LOCK`（`efmd:playback`）和 `WifiLock`，息屏后继续播放；暂停时自动释放省电，停止播放器或滑掉任务会移除通知与保活锁。
+- Android 14+ 的本地服务通知改用 `specialUse` 前台类型，避免 Android 15 对 `dataSync` 的 6 小时超时。完整实现与验证记录见 [`docs/ANDROID-KEEPALIVE.md`](docs/ANDROID-KEEPALIVE.md)。
+
+### 4.8 Server APK 的限制
 
 - 仅 arm64。
 - 约 100 MB。

@@ -61,12 +61,13 @@ const NAV_LEAVES = {
   home: { label: '资料库', small: 'Library' },
   search: { label: '搜索', small: 'Search' },
   files: { label: '文件', small: 'Files' },
+  ensemble: { label: '合奏', small: 'Together' },
   terminal: { label: '莱茵生命终端', small: 'Archive' },
   connect: { label: '连接', small: 'Status' },
   themes: { label: '主题', small: 'Themes' },
   plugins: { label: '插件', small: 'Plugins' },
 };
-const NAV_DEFAULT_CHILDREN = ['terminal', 'connect', 'themes'];
+const NAV_DEFAULT_CHILDREN = ['ensemble', 'terminal', 'connect', 'themes'];
 const NAV_LABEL_MAX = 32;
 const navText = (value, fallback, max = NAV_LABEL_MAX) => str(value, max).replace(/[<>{}]/g, '').trim() || fallback;
 
@@ -142,6 +143,18 @@ export function normalizeNavigation(raw) {
     }
   }
   if (!out.length || !out.some((entry) => entry.visible !== false)) return defaultNavigation();
+  // The 合奏 entry lives in the "其他" group.  Older themes and saved
+  // navigation payloads predate it, so make sure it is always reachable
+  // unless the navigation already mentions it explicitly (visible:false can
+  // still be used to hide it deliberately).
+  const hasEnsemble = out.some((entry) => entry.id === 'ensemble'
+    || (Array.isArray(entry.children) && entry.children.some((child) => child.id === 'ensemble')));
+  if (!hasEnsemble) {
+    const leaf = { id: 'ensemble', label: NAV_LEAVES.ensemble.label, small: NAV_LEAVES.ensemble.small, visible: true };
+    const other = out.find((entry) => entry.id === 'other' && Array.isArray(entry.children));
+    if (other) other.children.unshift(leaf);
+    else out.splice(Math.max(0, out.length - 1), 0, leaf);
+  }
   return { entries: out };
 }
 

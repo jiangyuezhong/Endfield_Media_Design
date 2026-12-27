@@ -1,0 +1,131 @@
+{
+  "title": "EFMD 声景档案 · Acoustic Archive",
+  "description": "EFMD 音乐壁纸：从 EFMD 媒体库读取音频、歌词与封面，同步显示当前歌词、播放进度与实时频谱。\n\n在右侧属性中填写 EFMD 服务地址（默认 http://127.0.0.1:8787），留空文件夹即可播放媒体库中全部音乐。",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "tags": [
+    "Music",
+    "Sci-Fi",
+    "Technology"
+  ],
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "serverurl": {
+        "order": 0,
+        "text": "EFMD 服务地址",
+        "type": "textinput",
+        "value": "http://127.0.0.1:8787"
+      },
+      "folder": {
+        "order": 1,
+        "text": "音乐文件夹（名称或 ID，留空 = 全部音乐）",
+        "type": "textinput",
+        "value": ""
+      },
+      "shuffle": {
+        "order": 2,
+        "text": "随机播放",
+        "type": "bool",
+        "value": true
+      },
+      "volume": {
+        "order": 3,
+        "text": "播放音量 (%)",
+        "type": "slider",
+        "value": 35,
+        "min": 0,
+        "max": 100
+      },
+      "showclock": {
+        "order": 4,
+        "text": "显示时钟",
+        "type": "bool",
+        "value": true
+      },
+      "clock24": {
+        "order": 5,
+        "text": "24 小时制",
+        "type": "bool",
+        "value": true
+      },
+      "showseconds": {
+        "order": 6,
+        "text": "时钟显示秒",
+        "type": "bool",
+        "value": false
+      },
+      "showlyrics": {
+        "order": 7,
+        "text": "显示歌词",
+        "type": "bool",
+        "value": true
+      },
+      "lyricsize": {
+        "order": 8,
+        "text": "歌词字号 (%)",
+        "type": "slider",
+        "value": 100,
+        "min": 80,
+        "max": 140
+      },
+      "showviz": {
+        "order": 9,
+        "text": "显示音频频谱",
+        "type": "bool",
+        "value": true
+      },
+      "vizstyle": {
+        "order": 10,
+        "text": "频谱样式",
+        "type": "combo",
+        "value": "bars",
+        "options": [
+          { "label": "柱条", "value": "bars" },
+          { "label": "波形", "value": "wave" }
+        ]
+      },
+      "showprogress": {
+        "order": 11,
+        "text": "显示播放进度",
+        "type": "bool",
+        "value": true
+      },
+      "tintfromcover": {
+        "order": 12,
+        "text": "从封面提取强调色",
+        "type": "bool",
+        "value": true
+      },
+      "accent": {
+        "order": 13,
+        "text": "强调色（封面取色关闭时生效）",
+        "type": "color",
+        "value": "1.0 0.70 0.12"
+      },
+      "particles": {
+        "order": 14,
+        "text": "显示微尘粒子",
+        "type": "bool",
+        "value": true
+      },
+      "blur": {
+        "order": 15,
+        "text": "背景模糊强度",
+        "type": "slider",
+        "value": 30,
+        "min": 0,
+        "max": 60
+      },
+      "dim": {
+        "order": 16,
+        "text": "背景暗度 (%)",
+        "type": "slider",
+        "value": 58,
+        "min": 25,
+        "max": 85
+      }
+    }
+  }
+}

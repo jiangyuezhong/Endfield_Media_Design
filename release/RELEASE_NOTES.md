@@ -1,6 +1,13 @@
-# EFMD v1.1.0
+# EFMD v1.2.0
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
+
+## v1.2.0 新增
+
+- **合奏接入 EFMD 配色**：合奏页的按钮、进度、频谱、粒子与光晕统一读取当前强调色 `--ef-signal`，预设配色、自定义颜色与系统莫奈取色都会即时生效，切歌/加载封面不再改回琥珀色。
+- **客户端兼容旧服务器**：Archive 客户端在旧版服务器页面缺少原生媒体桥时注入 `android/assets/media-shim.js`，仍可向 `PlaybackService` 同步歌曲信息并响应 Super Island / 通知栏控制。
+- **收紧 CORS**：只对 `file://`（Wallpaper）、同主机 / `localhost` 与无 Origin 的调用开放跨域；任意公网网页不再能跨站 POST 本地接口。
+- **版本与构建**：项目版本升至 `1.2.0`；Archive / Server APK 的 versionCode 分别升至 3 / 2，Gecko 升至 3，安装包版本同为 `1.2.0`。
 
 ## Highlights
 
@@ -58,6 +65,30 @@ Local image + music archive for a home LAN, with Android client and optional emb
 - **主题资源缓存修复**：主题 CSS / JS / 字体 / 背景 / 封面 URL 现在带内容时间戳 `?v=…`，CSS / JS 响应改为 `max-age=0, must-revalidate`；主题保存、导入或替换文件后刷新页面即可看到新设计，不再卡在最长一小时的旧缓存里（这正是波浪线 / 横屏改动看似“没生效”的原因）。横屏两栏断点同时扩展到 `max-height: 1020px`，覆盖 1920×1080 浏览器 / MuMu 的短视口。
 - **Rate UI 浮动导航与语言选择器修复**：浮动 / 顶部导航下「更多」不再被通用 header 按钮规则误改为 mono 小字，现与其它导航项同为 Saira 700 / 15px / 次级墨色；`.lang-picker` 与 `<select>` 改为不透明 `var(--ru-card)` 实底（浅色白 / 深色 `#15171d`），下拉选项同步实底。已保留用户保存的 `layout.nav=floating`，只替换已安装主题的 CSS；样例包默认仍为 rail。
 - **Rate UI 波浪流动与原版歌词播放器动效**：保留 EFMD 原版歌词播放器排版（左侧封面 / 标题 / facts / 笔记，右侧频谱 / 歌词），不移动、不隐藏任何区域。仅加入动效：频谱上方 `.ru-np-wave` 流动波浪、当前歌词内 `.ru-lyric-wave` 流动波浪（16s）、封面 `ru-breathe` 呼吸；波浪 200% 宽 SVG 以 `translateX(0 → -50%)` 无缝循环（18s）。主题 JS 监听 dialog open / aria-current 自动移动当前行波浪；不覆盖 karaoke 渐变 / 字号 / 对齐。说明见 `docs/RATE-UI.md`。
+
+## 2026-12-26 客户端息屏保活与歌曲信息联动
+
+- 两个安卓 APK（`EFMD-Archive.apk` 与 `EFMD-Server.apk`）新增原生 `PlaybackService`（`mediaPlayback` 前台服务）：锁屏、通知栏媒体卡片、蓝牙耳机/媒体按键显示标题/作者/专辑/封面，并支持播放暂停、上一首/下一首、拖动进度；控制指令经 `window.EFMDMedia.command()` 回传网页播放器。
+- 网页端在播放/暂停/切歌/seek 时通过 `updateMediaState()` 同步歌曲状态与封面（每秒节流），停止播放调用 `mediaStop()`；APK 内停用网页 `navigator.mediaSession` 避免双会话，浏览器与 Gecko 客户端保持原行为。
+- 播放中持有 `PARTIAL_WAKE_LOCK`（`efmd:playback`）与 `WifiLock`（Android 10+ 低延迟模式），背景/息屏继续播放，暂停即释放；Archive 客户端仅在无媒体会话时暂停 WebView，避免后台被 `onPause()` 冻结。
+- `ServerService` 在 Android 14+ 改用 `specialUse` 前台类型（附 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`），避开 Android 15 对 `dataSync` 的 6 小时/24 小时限制，本地服务可全天在线。
+- 构建脚本支持 `EFMD_TOOLS_DIR` / `ESBUILD_BINARY_PATH` 覆盖工具链路径。完整实现、边界与 MuMu（Android 15）验证记录见 [`docs/ANDROID-KEEPALIVE.md`](ANDROID-KEEPALIVE.md)。
+
+## 2026-12-27 合奏 / Ensemble（服务端共享播放状态）
+
+- 服务端新增 `server/ensemble.js` 与接口 `GET /api/ensemble`、`GET /api/ensemble/events`（SSE）、`POST /api/ensemble/command`（`select` / `enqueue` / `remove` / `play` / `pause` / `seek` / `next` / `ended` / `clear`）；状态在内存，按 `revision` 防过期，`positionMs + updatedAt` 外推进度；多设备同时 `ended` 由 revision 去重。CORS 只对 `file://` / 同主机 / `localhost` / 无 Origin 客户端开放 `OPTIONS` 预检与 GET/HEAD/POST，允许 `file://` 壁纸 POST，同时拒绝公网网页跨站调用。
+- 网页导航「其他」新增「合奏」(`/ensemble`)；`server/themes.js` 会为旧主题/已保存导航自动把 `ensemble` 补进「其他」分组（`visible:false` 可显式隐藏）。`public/app.js` 新增 `/ensemble` 路由、导航高亮与返回键退出；安卓 `EFMD_back` 优先退出合奏页。
+- 新增 `public/ensemble.js` + `public/ensemble.css`：与 Wallpaper 同款全屏视觉（封面档案卡 / 模糊背景 / EFMD 配色 / 粒子 / 频谱 / LRC 居中歌词 / 时钟），并加入网页端点歌搜索面板（歌曲/作者/专辑/文件夹，仅 web 端）、立即播放 / 点歌入队 / 队列查看与移除 / 结束合奏、播放暂停、下一首、可拖动进度条。所有操作经共享状态广播，SSE 断线自动 2s 轮询兜底。
+- EFMD Wallpaper 接入同一份共享状态：合奏活跃时自动进入 `shared` 模式播放共享曲目并按目标进度对齐（实测 6–65ms），`ended` 上报推进队列；`结束合奏` 后自动回到自有播放列表；壁纸不提供搜索/控制。`?ensemble=0` 可关闭同步用于固定预览。
+- 自动化脚本 `scripts/test-ensemble.mjs`：两个独立浏览器上下文（1440×900 桌面 + 390×844 手机）端到端验证搜索点歌、暂停/恢复、进度 seek、队列、下一首、清空以及 Wallpaper 同步与恢复；实测两端时间差约 0.02–0.10s。文档 `docs/ENSEMBLE.md`，截图 `docs/screens/ensemble-*.png`。
+
+## 2026-12-27 EFMD Wallpaper（Wallpaper Engine 网页壁纸）
+
+- 新增 `wallpaper/efmd-wallpaper/` Wallpaper Engine Web Wallpaper 工程：`project.json`、`index.html`、`style.css`、`app.js`、`preview.jpg`、本地 Saira / MiSans 字体与许可；不依赖构建步骤或外链 CDN。
+- 内容来自 EFMD：`/api/library` + `/api/collections/:id` 汇总播放列表，`/media/:id` 播放音频，`/api/lyrics/:id` 解析 LRC 并逐行同步居中，`/api/art/:id` 显示封面与模糊动态背景；Canvas 从封面提取强调色（灰白封面回退琥珀）。
+- 实时频谱（Web Audio AnalyserNode）支持柱条 / 波形，并接入 Wallpaper Engine `wallpaperRegisterAudioListener` 系统音频作为备用；支持属性热更新、`fps` 限制、暂停、自动重连与自动播放被拦截时的点击开始卡片。
+- 17 项属性：服务地址、文件夹、随机、音量、时钟 / 24h / 秒、歌词开关与字号、频谱开关与样式、进度、封面取色、强调色、粒子、模糊、暗度；已用 1920×1080 / 3440×1440 / 1366×768 / 1080×1920 验证无溢出。
+- `scripts/make-wallpaper-preview.mjs` 生成 `preview.jpg` 并冒烟测试歌词推进 / 取色 / 布局；说明见 `docs/WALLPAPER.md` 与 `wallpaper/efmd-wallpaper/README.md`。
 
 ## Assets
 

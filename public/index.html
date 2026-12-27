@@ -49,6 +49,7 @@
   <!-- EFMD theme boot: applies the active theme's tokens/fonts before first paint -->
   <script src="/api/theme/boot.js"></script>
   <link rel="stylesheet" href="/ai-chat.css" />
+  <link rel="stylesheet" href="/ensemble.css" />
 </head>
 <body class="ef ef-contours">
   <a class="skip-link" href="#app">跳到主要内容</a>
@@ -64,8 +65,9 @@
       <a href="/search" data-nav="search" data-link><small>Search</small>搜索</a>
       <a href="/files" data-nav="files" data-link><small>Files</small>文件</a>
       <div class="nav-group">
-        <button type="button" class="nav-trigger" data-nav-trigger="other" data-nav-children="terminal,connect,themes" aria-haspopup="true" aria-expanded="false"><small>More</small>其他</button>
+        <button type="button" class="nav-trigger" data-nav-trigger="other" data-nav-children="ensemble,terminal,connect,themes" aria-haspopup="true" aria-expanded="false"><small>More</small>其他</button>
         <div class="nav-menu" data-nav-panel="other" hidden>
+          <a href="/ensemble" data-nav="ensemble" data-link><small>Together</small>合奏</a>
           <a href="/rhinelab/" data-nav="terminal"><small>Archive</small>莱茵生命终端</a>
           <a href="/connect" data-nav="connect" data-link><small>Status</small>连接</a>
           <a href="/themes" data-nav="themes" data-link><small>Themes</small>主题</a>
@@ -111,7 +113,7 @@
       <span>发现 UDP 45888</span>
       <span>仅内网</span>
     </div>
-    <div class="foot-version" id="foot-version">v1.1.0</div>
+    <div class="foot-version" id="foot-version">v1.2.0</div>
   </footer>
 
   <div class="player" id="player" hidden aria-label="音乐播放器">

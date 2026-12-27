@@ -1,5 +1,5 @@
-﻿#define MyAppName "EFMD 本地媒资库"
-#define MyAppVersion "1.1.0"
+#define MyAppName "EFMD 本地媒资库"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "EFMD"
 
 [Setup]

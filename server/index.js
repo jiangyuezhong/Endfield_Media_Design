@@ -14,10 +14,11 @@ import { startDiscovery, DISCOVERY_PORT } from './discovery.js';
 import { SecurityStore } from './security.js';
 import { startAdmin } from './admin.js';
 import { ThemeStore } from './themes.js';
+import { EnsembleStore, EnsembleError } from './ensemble.js';
 
 const HERE = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.resolve(HERE, '..');
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 function readConfig() {
   let file = {};
@@ -104,6 +105,7 @@ const collectUpload = (req, targetDir, allowedExtensions) => new Promise((resolv
 });
 
 const library = new MediaLibrary({ root: config.library, cacheDir });
+const ensemble = new EnsembleStore({ library });
 const app = express();
 const extRouter = express.Router();
 const themeStore = new ThemeStore({ root: ROOT, publicDir });
@@ -154,10 +156,39 @@ app.get('/api/themes/:id/editor', (req, res) => {
 app.disable('x-powered-by');
 app.set('trust proxy', true);
 app.use(express.json({ limit: '32mb' }));
+function allowedCorsOrigin(req) {
+  const origin = req.headers.origin;
+  // Non-browser clients (and some file:// WebView fetches) omit Origin.
+  // Cross-site browser requests always include one, so this does not widen
+  // the attack surface for arbitrary websites.
+  if (!origin) return '*';
+  // EFMD Wallpaper / file:// clients. Chromium reports either `Origin: null`
+  // or `Origin: file://` depending on launch flags / WebView.
+  if (origin === 'null' || origin === 'file://') return '*';
+  try {
+    const url = new URL(origin);
+    if (!['http:', 'https:'].includes(url.protocol)) return '';
+    const host = String(req.headers.host || '').toLowerCase();
+    if (host && url.host.toLowerCase() === host) return origin; // same origin (also covers LAN IPs / IPv6)
+    if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname.toLowerCase())) return origin;
+  } catch {}
+  return '';
+}
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // file:// (Wallpaper Engine) and same-host pages may call the local API;
+  // arbitrary public websites get no CORS permission (and no preflight).
+  const corsOrigin = allowedCorsOrigin(req);
+  if (corsOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range, X-Filename, Authorization');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+  } else if (req.method === 'OPTIONS') {
+    return res.sendStatus(403);
+  }
   next();
 });
 
@@ -351,6 +382,63 @@ app.delete('/api/themes/:id', async (req, res) => {
     res.json({ ok: true, active: themeStore.activeId() });
   } catch (error) {
     res.status(400).json({ error: 'theme_delete_failed', message: error.message });
+  }
+});
+
+
+// ---------------------------------------------------------------------------
+// 合奏 / Ensemble: shared playback state for /ensemble pages and wallpapers.
+// ---------------------------------------------------------------------------
+app.get('/api/ensemble', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(ensemble.snapshot());
+});
+
+app.get('/api/ensemble/events', (req, res) => {
+  ensemble.subscribe(req, res);
+});
+
+app.post('/api/ensemble/command', (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const action = String(body.action || '').trim().toLowerCase();
+    const by = (req.user && req.user.username) || (currentUser(req) && currentUser(req).username) || 'local';
+    let snapshot;
+    switch (action) {
+      case 'select':
+        snapshot = ensemble.select(body.trackId, by);
+        break;
+      case 'enqueue':
+        snapshot = ensemble.enqueue(body.trackId, by);
+        break;
+      case 'remove':
+        snapshot = ensemble.removeQueued(body.index, by);
+        break;
+      case 'play':
+        snapshot = ensemble.setPlaying(true, by);
+        break;
+      case 'pause':
+        snapshot = ensemble.setPlaying(false, by);
+        break;
+      case 'seek':
+        snapshot = ensemble.seek(body.positionMs, by);
+        break;
+      case 'next':
+        snapshot = ensemble.next(by);
+        break;
+      case 'ended':
+        snapshot = ensemble.ended({ trackId: body.trackId, revision: body.revision }, by);
+        break;
+      case 'clear':
+        snapshot = ensemble.clear(by);
+        break;
+      default:
+        return res.status(400).json({ error: 'unknown_action', message: '未知的合奏操作。' });
+    }
+    res.json(snapshot);
+  } catch (error) {
+    const status = error instanceof EnsembleError ? 400 : 500;
+    res.status(status).json({ error: error.code || 'ensemble_failed', message: error.message || '合奏操作失败。' });
   }
 });
 

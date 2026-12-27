@@ -1,5 +1,6 @@
 import { wireTheme, toast } from './assets/fx.js';
 import { openAiChat } from './ai-chat.js';
+import { mountEnsemble, unmountEnsemble, isEnsembleMounted } from './ensemble.js';
 
 /* ------------------------------------------------------------------ *
  * EFMD LOCAL ARCHIVE — client
@@ -86,6 +87,9 @@ function applyAccent(color, { persist = true, monet = false } = {}) {
       else localStorage.removeItem('efmdMonet');
     } catch {}
   }
+  try {
+    window.dispatchEvent(new CustomEvent('efmd-accent-change', { detail: { color: hex } }));
+  } catch {}
 }
 function nativeMonetPalette() {
   try {
@@ -231,6 +235,7 @@ const NAV_META = {
   home: { href: '/', small: 'Library', label: '资料库' },
   search: { href: '/search', small: 'Search', label: '搜索' },
   files: { href: '/files', small: 'Files', label: '文件' },
+  ensemble: { href: '/ensemble', small: 'Together', label: '合奏' },
   terminal: { href: '/rhinelab/', small: 'Archive', label: '莱茵生命终端', full: true },
   connect: { href: '/connect', small: 'Status', label: '连接' },
   themes: { href: '/themes', small: 'Themes', label: '主题' },
@@ -240,13 +245,25 @@ const DEFAULT_NAV_ENTRIES = [
   { id: 'home' },
   { id: 'search' },
   { id: 'files' },
-  { id: 'other', label: '其他', small: 'More', children: [{ id: 'terminal' }, { id: 'connect' }, { id: 'themes' }] },
+  { id: 'other', label: '其他', small: 'More', children: [{ id: 'ensemble' }, { id: 'terminal' }, { id: 'connect' }, { id: 'themes' }] },
   { id: 'plugins' },
 ];
 
+function withEnsembleNav(entries) {
+  const list = Array.isArray(entries) ? entries : DEFAULT_NAV_ENTRIES;
+  const present = list.some((entry) => entry && (entry.id === 'ensemble' || (Array.isArray(entry.children) && entry.children.some((child) => child && child.id === 'ensemble'))));
+  if (present) return list;
+  const leaf = { id: 'ensemble', label: '合奏', small: 'Together', visible: true };
+  const next = list.map((entry) => (entry && Array.isArray(entry.children) ? { ...entry, children: entry.children.slice() } : entry));
+  const other = next.find((entry) => entry && entry.id === 'other' && Array.isArray(entry.children));
+  if (other) other.children.unshift(leaf);
+  else next.splice(Math.max(0, next.length - 1), 0, leaf);
+  return next;
+}
+
 function themeNavEntries() {
   const supplied = window.__EFMD_THEME__ && window.__EFMD_THEME__.navigation && window.__EFMD_THEME__.navigation.entries;
-  return Array.isArray(supplied) && supplied.length ? supplied : DEFAULT_NAV_ENTRIES;
+  return withEnsembleNav(Array.isArray(supplied) && supplied.length ? supplied : DEFAULT_NAV_ENTRIES);
 }
 
 function navLinkMarkup(entry) {
@@ -366,7 +383,7 @@ function wireThemeNavMenus() {
 }
 
 function setNav(path) {
-  const section = path === '/' ? 'home' : path.startsWith('/folder/') ? 'home' : path.startsWith('/search') ? 'search' : path.startsWith('/files') || path.startsWith('/mid') || path.startsWith('/convert') ? 'files' : path.startsWith('/connect') ? 'connect' : path.startsWith('/themes') ? 'themes' : '';
+  const section = path === '/' ? 'home' : path.startsWith('/folder/') ? 'home' : path.startsWith('/search') ? 'search' : path.startsWith('/files') || path.startsWith('/mid') || path.startsWith('/convert') ? 'files' : path.startsWith('/ensemble') ? 'ensemble' : path.startsWith('/connect') ? 'connect' : path.startsWith('/themes') ? 'themes' : '';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -510,6 +527,7 @@ async function route({ fromHistory = false, keepScroll = false } = {}) {
   if (state.midiStop) { try { state.midiStop(); } catch {} state.midiStop = null; }
   const token = ++state.routeToken;
   const path = location.pathname.replace(/\/+$/, '') || '/';
+  if (path !== '/ensemble') unmountEnsemble();
   if (path !== '/themes/editor' && themeEditorCleanup) {
     try { themeEditorCleanup(); } catch {}
     themeEditorCleanup = null;
@@ -543,6 +561,11 @@ async function route({ fromHistory = false, keepScroll = false } = {}) {
     if (path === '/convert') {
       setTitle('转换');
       await renderConvertPage();
+      return;
+    }
+    if (path === '/ensemble') {
+      setTitle('合奏');
+      await mountEnsemble(app);
       return;
     }
     if (path === '/connect') {
@@ -3730,7 +3753,7 @@ async function renderThemesPage() {
       </div>
       <details class="theme-nav-editor" open>
         <summary>编辑侧边栏入口（主题 navigation.entries）</summary>
-        <p class="themes-hint">JSON 数组；入口 <code>id</code>：<code>home</code> <code>search</code> <code>files</code> <code>terminal</code> <code>connect</code> <code>themes</code> <code>plugins</code>。<code>visible:false</code> 可隐藏，<code>label</code>/<code>small</code> 可改名，带 <code>children</code> 的对象是分组（例如“其他”）。桌面侧栏与手机底栏同时生效。</p>
+        <p class="themes-hint">JSON 数组；入口 <code>id</code>：<code>home</code> <code>search</code> <code>files</code> <code>terminal</code> <code>connect</code> <code>ensemble</code> <code>themes</code> <code>plugins</code>。<code>visible:false</code> 可隐藏，<code>label</code>/<code>small</code> 可改名，带 <code>children</code> 的对象是分组（例如“其他”）。桌面侧栏与手机底栏同时生效。</p>
         <textarea id="theme-nav-json" spellcheck="false" aria-label="侧边栏入口 JSON">${esc(JSON.stringify(navEntries, null, 2))}</textarea>
         <div class="theme-actions">
           <button class="ef-btn go" type="button" id="theme-nav-save" ${canWrite ? '' : 'disabled'}>保存入口</button>
@@ -4920,6 +4943,7 @@ function loadTrack(index, autoplay = false) {
   updateNowPlaying();
   loadLyrics(item);
   setMediaSession(item);
+  syncNativeMedia(true);
   if (autoplay) {
     audio.play().catch(() => {
       toast('浏览器阻止了自动播放，点一下播放键。');
@@ -5009,6 +5033,7 @@ function stopPlayer() {
   playerEl.hidden = true;
   document.body.classList.remove('player-on');
   nowEl.open && nowEl.close();
+  stopNativeMedia();
   syncPlayerToRows();
 }
 
@@ -5158,7 +5183,108 @@ function syncLyrics(time, force = false) {
   }
 }
 
+/* Native playback bridge (Android APKs): song metadata, lockscreen/notification
+ * controls and screen-off keep-alive.  Browsers keep using navigator.mediaSession. */
+function nativeMediaBridge() {
+  for (const bridge of [window.EFMD_NATIVE, window.EFMD]) {
+    if (bridge && typeof bridge.updateMediaState === 'function') return bridge;
+  }
+  return null;
+}
+
+function nativeMediaArtUrl(item) {
+  const art = item && (item.art || (item.hasArt ? `/api/art/${encodeURIComponent(item.id)}` : ''));
+  if (!art) return '';
+  try {
+    return new URL(art, location.href).href;
+  } catch {
+    return '';
+  }
+}
+
+function nativeMediaPayload() {
+  const p = state.playing;
+  const item = p.item;
+  if (!item) return null;
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.duration) || 0;
+  return {
+    id: item.id,
+    title: item.name || '未知曲目',
+    artist: item.artist || '未标注作者',
+    album: item.album || '',
+    artUrl: nativeMediaArtUrl(item),
+    durationMs: Math.round(duration * 1000),
+    positionMs: Math.round((Number.isFinite(audio.currentTime) ? audio.currentTime : 0) * 1000),
+    playing: !audio.paused && !audio.ended,
+    index: p.index,
+    count: p.queue.length,
+  };
+}
+
+let nativeMediaLastKey = '';
+let nativeMediaLastSent = 0;
+function syncNativeMedia(force = false) {
+  const bridge = nativeMediaBridge();
+  if (!bridge) return;
+  const payload = nativeMediaPayload();
+  if (!payload) {
+    if (force) stopNativeMedia();
+    return;
+  }
+  const now = Date.now();
+  const key = `${payload.id}|${payload.title}|${payload.artist}|${payload.album}|${payload.artUrl}|${payload.durationMs}|${payload.playing}|${payload.count}`;
+  if (!force && key === nativeMediaLastKey && now - nativeMediaLastSent < 1000) return;
+  nativeMediaLastKey = key;
+  nativeMediaLastSent = now;
+  try {
+    bridge.updateMediaState(JSON.stringify(payload));
+  } catch {}
+}
+
+function stopNativeMedia() {
+  const bridge = nativeMediaBridge();
+  if (!bridge) return;
+  nativeMediaLastKey = '';
+  nativeMediaLastSent = 0;
+  try {
+    if (typeof bridge.mediaStop === 'function') bridge.mediaStop();
+    else bridge.updateMediaState('');
+  } catch {}
+}
+
+window.EFMDMedia = {
+  command(action, value) {
+    const name = String(action || '');
+    if (name === 'play') {
+      if (state.playing.item && audio.paused) audio.play().catch(() => {});
+    } else if (name === 'pause') {
+      if (!audio.paused) audio.pause();
+    } else if (name === 'toggle') {
+      togglePlay();
+    } else if (name === 'next') {
+      nextTrack(1);
+    } else if (name === 'prev' || name === 'previous') {
+      nextTrack(-1);
+    } else if (name === 'seek') {
+      const t = Number(value);
+      if (Number.isFinite(t)) {
+        const max = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : t;
+        audio.currentTime = Math.max(0, Math.min(max, t));
+        syncNativeMedia(true);
+      }
+    } else if (name === 'stop') {
+      stopPlayer();
+    }
+    return true;
+  },
+  sync() {
+    syncNativeMedia(true);
+    return nativeMediaPayload();
+  },
+};
+
 function setMediaSession(item) {
+  if (nativeMediaBridge()) return;
   if (!('mediaSession' in navigator)) return;
   const art = item.art || (item.hasArt ? `/api/art/${encodeURIComponent(item.id)}` : '');
   try {
@@ -5182,17 +5308,20 @@ function wirePlayer() {
   audio.addEventListener('play', () => {
     playerEl.classList.add('is-playing');
     document.getElementById('p-play').setAttribute('aria-label', '暂停');
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+    if (!nativeMediaBridge() && 'mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+    syncNativeMedia(true);
     syncPlayerToRows();
   });
   audio.addEventListener('pause', () => {
     playerEl.classList.remove('is-playing');
     document.getElementById('p-play').setAttribute('aria-label', '播放');
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    if (!nativeMediaBridge() && 'mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    if (state.playing.item) syncNativeMedia(true);
     syncPlayerToRows();
   });
   audio.addEventListener('loadedmetadata', () => {
     document.getElementById('p-dur').textContent = fmtDuration(audio.duration);
+    syncNativeMedia(true);
   });
   audio.addEventListener('timeupdate', () => {
     const d = audio.duration;
@@ -5201,10 +5330,13 @@ function wirePlayer() {
       updateSeek(audio.currentTime / d);
       syncLyrics(audio.currentTime);
     }
+    syncNativeMedia(false);
   });
+  audio.addEventListener('seeked', () => syncNativeMedia(true));
   audio.addEventListener('ended', () => nextTrack(1));
   audio.addEventListener('error', () => {
     if (!state.playing.item) return;
+    syncNativeMedia(true);
     toast('这首音乐无法播放。检查文件格式或服务连接。');
   });
 
@@ -5282,6 +5414,8 @@ function wirePlayer() {
     // return focus to the dock without stealing it from a new dialog
     if (!viewerEl.open) document.getElementById('player-title')?.focus({ preventScroll: true });
   });
+  // Clear any media notification left over from a previous page load.
+  if (nativeMediaBridge()) stopNativeMedia();
 }
 
 /* ------------------------------------------------------------------ *
@@ -5594,6 +5728,11 @@ boot();
 
 // expose a tiny diagnostic surface without leaking internals
 window.EFMD_back = () => {
+  if (isEnsembleMounted()) {
+    history.pushState(null, '', '/');
+    route();
+    return true;
+  }
   if (nowEl.open) {
     nowEl.close();
     return true;

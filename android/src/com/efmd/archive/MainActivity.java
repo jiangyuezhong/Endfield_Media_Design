@@ -6,6 +6,8 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -31,6 +33,8 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,8 +42,22 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String DISCOVERY_URL = "file:///android_asset/discovery.html";
-    private static final String VERSION = "1.1.0";
+    private static final String VERSION = "1.2.0";
     private static final int REQ_FILE = 47;
+    private static final int REQ_NOTICE = 48;
+    private static java.lang.ref.WeakReference<WebView> sWeb = new java.lang.ref.WeakReference<>(null);
+    private static String sMediaShim = null;
+
+    /** Evaluate a small script in the page (used by the media session service). */
+    public static void evalInWeb(final String script) {
+        final WebView target = sWeb.get();
+        if (target == null) return;
+        target.post(() -> {
+            try {
+                target.evaluateJavascript(script, null);
+            } catch (Throwable ignored) {}
+        });
+    }
 
     private WebView webView;
     private SharedPreferences prefs;
@@ -84,6 +102,7 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(0xF3, 0xF1, 0xEA));
         webView = new WebView(this);
+        sWeb = new java.lang.ref.WeakReference<>(webView);
         webView.setBackgroundColor(Color.rgb(0xF3, 0xF1, 0xEA));
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -168,6 +187,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                    injectMediaShim(view);
+                }
                 if (url != null && url.startsWith("file:///android_asset/") && pendingError != null) {
                     String message = pendingError;
                     pendingError = null;
@@ -204,6 +226,9 @@ public class MainActivity extends Activity {
         root.addView(webView);
         setContentView(root);
         webView.loadUrl(DISCOVERY_URL);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTICE);
+        }
     }
 
     private void eval(String js) {
@@ -252,6 +277,26 @@ public class MainActivity extends Activity {
                 }
             });
         }, "efmd-discovery").start();
+    }
+
+    /** Client-side fallback so Super Island / MediaSession works even when
+     * connected to an older EFMD server whose web app has no native bridge. */
+    private void injectMediaShim(WebView view) {
+        if (view == null) return;
+        if (sMediaShim == null) {
+            try (InputStream in = getAssets().open("media-shim.js")) {
+                byte[] buf = new byte[16384];
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                sMediaShim = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            } catch (Throwable ignored) {
+                sMediaShim = "";
+            }
+        }
+        if (!sMediaShim.isEmpty()) {
+            try { view.evaluateJavascript(sMediaShim, null); } catch (Throwable ignored) {}
+        }
     }
 
     private String normalizeUrl(String raw) {
@@ -408,6 +453,16 @@ public class MainActivity extends Activity {
         public void showDiscovery() {
             runOnUiThread(MainActivity.this::showDiscoveryInternal);
         }
+
+        @JavascriptInterface
+        public void updateMediaState(String json) {
+            PlaybackService.updateFromWeb(getApplicationContext(), json);
+        }
+
+        @JavascriptInterface
+        public void mediaStop() {
+            PlaybackService.stopFromWeb(getApplicationContext());
+        }
     }
 
     @Override
@@ -451,7 +506,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (webView != null) webView.onPause();
+        // Keep the WebView alive while a media session is active so screen-off
+        // playback, lyrics sync and notification controls keep working.
+        if (webView != null && !PlaybackService.isSessionActive()) webView.onPause();
         super.onPause();
     }
 
@@ -463,6 +520,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        PlaybackService.stopFromWeb(getApplicationContext());
+        if (sWeb.get() == webView) sWeb = new java.lang.ref.WeakReference<>(null);
         if (webView != null) {
             webView.removeJavascriptInterface("EFMD");
             webView.loadUrl("about:blank");

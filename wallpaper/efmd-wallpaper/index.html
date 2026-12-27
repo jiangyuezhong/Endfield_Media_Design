@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>EFMD 声景档案 · Acoustic Archive</title>
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    // Wallpaper Engine sends user/general properties right after the page loads.
+    // Register the listener before any other script so nothing gets missed.
+    window.__efmdWallpaperProps = window.__efmdWallpaperProps || {};
+    window.wallpaperPropertyListener = {
+      applyUserProperties: function (properties) {
+        if (!properties) return;
+        Object.keys(properties).forEach(function (key) {
+          window.__efmdWallpaperProps[key] = properties[key];
+        });
+        window.dispatchEvent(new CustomEvent('efmd:wallpaper-props', { detail: properties }));
+      },
+      applyGeneralProperties: function (properties) {
+        window.__efmdWallpaperGeneral = properties || {};
+        window.dispatchEvent(new CustomEvent('efmd:wallpaper-general', { detail: properties || {} }));
+      },
+      setPaused: function (isPaused) {
+        window.__efmdWallpaperPaused = Boolean(isPaused);
+        window.dispatchEvent(new CustomEvent('efmd:wallpaper-paused', { detail: Boolean(isPaused) }));
+      }
+    };
+  </script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="wallpaper" id="wallpaper" data-state="loading">
+    <div class="backdrop" aria-hidden="true">
+      <div class="backdrop__art" id="bgA"></div>
+      <div class="backdrop__art" id="bgB"></div>
+      <div class="backdrop__scrim"></div>
+      <div class="backdrop__tint"></div>
+      <div class="backdrop__glow"></div>
+      <div class="backdrop__grid"></div>
+      <div class="backdrop__vignette"></div>
+      <div class="backdrop__grain"></div>
+    </div>
+
+    <canvas class="dust" id="dust" aria-hidden="true"></canvas>
+
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand__mark" src="assets/icons/efmd-512.png" alt="" />
+        <div class="brand__text">
+          <strong>EFMD</strong>
+          <span>ACOUSTIC ARCHIVE / 声景档案</span>
+        </div>
+      </div>
+      <div class="topbar__meta">
+        <div class="signal" id="signal" data-state="linking">
+          <i></i><span id="signalText">LINKING</span>
+        </div>
+        <div class="clock" id="clockBox">
+          <div class="clock__time" id="clockTime">--:--</div>
+          <div class="clock__date" id="clockDate">EFMD ARCHIVE</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="cover-col">
+        <div class="cover-shell">
+          <div class="cover-glow" aria-hidden="true"></div>
+          <figure class="cover" id="coverCard">
+            <div class="cover__fallback" id="coverFallback">
+              <img src="assets/icons/efmd-512.png" alt="" />
+              <span>EFMD ARCHIVE</span>
+            </div>
+            <img class="cover__img" id="coverImg" alt="" crossorigin="anonymous" />
+            <div class="cover__sheen" aria-hidden="true"></div>
+          </figure>
+          <div class="cover-badge">
+            <i></i><span>NOW PLAYING</span><b id="coverBadgeIndex">— / —</b>
+          </div>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>ARTIST / 作者</dt>
+            <dd id="factArtist">—</dd>
+          </div>
+          <div>
+            <dt>ALBUM / 专辑</dt>
+            <dd id="factAlbum">—</dd>
+          </div>
+          <div>
+            <dt>FORMAT</dt>
+            <dd id="factFormat">—</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="content-col">
+        <div class="track-head">
+          <p class="eyebrow">
+            <span id="eyebrowFolder">EFMD LIBRARY</span>
+            <span class="eyebrow__sep">/</span>
+            <span id="eyebrowIndex">TRACK —</span>
+          </p>
+          <h1 class="title" id="trackTitle">等待信号…</h1>
+          <p class="subtitle">
+            <span id="trackArtist">EFMD Archive</span>
+            <span class="dot" aria-hidden="true"></span>
+            <span id="trackAlbum">Connecting to library</span>
+          </p>
+        </div>
+
+        <div class="lyrics" id="lyricsBox">
+          <div class="lyrics__head">
+            <span class="eyebrow">LYRICS / 歌词</span>
+            <span class="lyrics__state" id="lyricsState">—</span>
+          </div>
+          <div class="lyrics__viewport" id="lyricsViewport">
+            <div class="lyrics__track" id="lyricsTrack"></div>
+            <div class="lyrics__empty" id="lyricsEmpty">等待播放</div>
+          </div>
+        </div>
+
+        <div class="bottom-row">
+          <div class="progress" id="progressBox">
+            <div class="progress__times">
+              <span id="timeCur">0:00</span>
+              <span id="timeDur">0:00</span>
+            </div>
+            <div class="progress__rail">
+              <div class="progress__fill" id="progressFill"></div>
+              <div class="progress__thumb" id="progressThumb"></div>
+            </div>
+            <div class="progress__sub">
+              <span id="queueInfo">—</span>
+              <span id="qualityInfo">—</span>
+            </div>
+          </div>
+          <div class="spectrum" id="spectrumBox">
+            <div class="spectrum__head">
+              <span class="eyebrow">SPECTRUM / 频谱</span>
+              <span class="spectrum__mode" id="vizMode">BARS</span>
+            </div>
+            <canvas class="spectrum__canvas" id="viz"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>EFMD · LOCAL ARCHIVE</span>
+      <span id="footerState">INITIALIZING</span>
+    </footer>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="overlay__card">
+        <p class="eyebrow" id="overlayEyebrow">EFMD LINK</p>
+        <h2 id="overlayTitle">等待 EFMD 服务</h2>
+        <p id="overlayText">正在连接媒体库…</p>
+        <button id="overlayBtn" type="button" hidden>点击开始</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" hidden></div>
+  </div>
+</body>
+</html>

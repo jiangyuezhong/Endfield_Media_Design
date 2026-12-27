@@ -1,10 +1,11 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SDK = path.join(ROOT, 'tools', 'android-sdk');
+const TOOLS = process.env.EFMD_TOOLS_DIR || path.join(ROOT, 'tools');
+const SDK = process.env.ANDROID_SDK_ROOT || process.env.ANDROID_HOME || path.join(TOOLS, 'android-sdk');
 const BUILD = path.join(ROOT, 'android-server', 'build');
 const SRC = path.join(ROOT, 'android-server', 'src');
 const RES = path.join(ROOT, 'android-server', 'res');
@@ -14,7 +15,7 @@ const JNI = path.join(ROOT, 'android-server', 'jni', 'arm64-v8a');
 const OUT = path.join(ROOT, 'dist', 'EFMD-Server.apk');
 const ANDROID_JAR = path.join(SDK, 'platforms', 'android-35', 'android.jar');
 const BUILD_TOOLS = path.join(SDK, 'build-tools', '35.0.0');
-const JDK = path.join(ROOT, 'tools', 'jdk', 'jdk-17.0.21+9');
+const JDK = process.env.JAVA_HOME || path.join(TOOLS, 'jdk', 'jdk-17.0.21+9');
 const KEYSTORE = path.join(ROOT, 'android', 'debug.keystore');
 
 const run = (bin, args) => {
@@ -61,8 +62,8 @@ run(path.join(BUILD_TOOLS, 'aapt2.exe'), [
   '--auto-add-overlay',
   '--min-sdk-version', '24',
   '--target-sdk-version', '35',
-  '--version-code', '1',
-  '--version-name', '1.0',
+  '--version-code', '2',
+  '--version-name', '1.2.0',
 ]);
 
 // Compile Java.
@@ -71,6 +72,7 @@ fs.mkdirSync(classes, { recursive: true });
 const javaFiles = [
   'MainActivity.java',
   'ServerService.java',
+  'PlaybackService.java',
   'AssetExtractor.java',
   'NodeRunner.java',
 ].map((name) => path.join(SRC, 'com', 'efmd', 'server', name));

@@ -4,8 +4,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const JDK = process.env.JAVA_HOME || path.join(ROOT, 'tools', 'jdk', 'jdk-17.0.21+9');
-const SDK = process.env.ANDROID_SDK_ROOT || process.env.ANDROID_HOME || path.join(ROOT, 'tools', 'android-sdk');
+const TOOLS = process.env.EFMD_TOOLS_DIR || path.join(ROOT, 'tools');
+const JDK = process.env.JAVA_HOME || path.join(TOOLS, 'jdk', 'jdk-17.0.21+9');
+const SDK = process.env.ANDROID_SDK_ROOT || process.env.ANDROID_HOME || path.join(TOOLS, 'android-sdk');
 const BT_ROOT = path.join(SDK, 'build-tools');
 const btVersions = fs.existsSync(BT_ROOT)
   ? fs.readdirSync(BT_ROOT).filter((n) => /^\d+\.\d+\.\d+$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
@@ -61,8 +62,8 @@ run(path.join(BT, 'aapt2.exe'), [
   '--auto-add-overlay',
   '--min-sdk-version', '23',
   '--target-sdk-version', '35',
-  '--version-code', '2',
-  '--version-name', '1.1.0',
+  '--version-code', '3',
+  '--version-name', '1.2.0',
 ]);
 
 // 2. java -> dex

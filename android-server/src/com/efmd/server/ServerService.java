@@ -62,7 +62,12 @@ public class ServerService extends Service {
                 .setContentIntent(openPi)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPi);
         Notification notification = builder.build();
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            // Android 15 enforces a 6-hour lifetime on dataSync foreground services.
+            // A local archive server is meant to stay reachable all day, so use
+            // the declared specialUse type (no timeout) on Android 14+.
+            startForeground(NOTICE, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTICE, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
             startForeground(NOTICE, notification);

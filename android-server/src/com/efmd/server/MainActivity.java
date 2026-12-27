@@ -45,6 +45,18 @@ public class MainActivity extends Activity {
     private int retries = 0;
     private ValueCallback<Uri[]> filePathCallback;
     private String startPath = "/";
+    private static java.lang.ref.WeakReference<WebView> sWeb = new java.lang.ref.WeakReference<>(null);
+
+    /** Evaluate a small script in the page (used by the media session service). */
+    public static void evalInWeb(final String script) {
+        final WebView target = sWeb.get();
+        if (target == null) return;
+        target.post(() -> {
+            try {
+                target.evaluateJavascript(script, null);
+            } catch (Throwable ignored) {}
+        });
+    }
 
     private void applySystemBars(boolean dark) {
         int color = dark ? Color.rgb(0x19, 0x19, 0x19) : Color.rgb(0xF3, 0xF1, 0xEA);
@@ -77,6 +89,7 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(0xF3, 0xF1, 0xEA));
         web = new WebView(this);
+        sWeb = new java.lang.ref.WeakReference<>(web);
         web.setBackgroundColor(Color.rgb(0xF3, 0xF1, 0xEA));
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         status = new TextView(this);
@@ -265,6 +278,16 @@ public class MainActivity extends Activity {
         public void setDarkMode(boolean dark) {
             runOnUiThread(() -> applySystemBars(dark));
         }
+
+        @JavascriptInterface
+        public void updateMediaState(String json) {
+            PlaybackService.updateFromWeb(getApplicationContext(), json);
+        }
+
+        @JavascriptInterface
+        public void mediaStop() {
+            PlaybackService.stopFromWeb(getApplicationContext());
+        }
     }
 
     @Override
@@ -286,5 +309,11 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (sWeb.get() == web) sWeb = new java.lang.ref.WeakReference<>(null);
+        super.onDestroy();
     }
 }

@@ -88,7 +88,20 @@ async function main() {
     assert(stateA.track === trackA.name && stateB.track === trackA.name, 'both devices should show ' + trackA.name);
     assert(stateA.accent === '42, 157, 143', 'Ensemble should keep the EFMD accent after artwork loads');
     assert(Math.abs(stateA.time - stateB.time) < 1.5, 'A/B playback time should stay within 1.5s');
+    const blurCheck = await pageA.evaluate(() => {
+      const bg = document.querySelector('.ens-bg__art.is-active');
+      return { filter: getComputedStyle(bg).filter, image: getComputedStyle(bg).backgroundImage.slice(0, 32) };
+    });
+    assert(!blurCheck.filter.includes('blur('), 'backdrop must not animate a CSS blur filter');
+    assert(blurCheck.image.startsWith('url("data:image/jpeg'), 'backdrop should be the pre-blurred thumbnail');
+    const mobileBlurCheck = await pageB.evaluate(() => {
+      const bg = document.querySelector('.ens-bg__art.is-active');
+      const badge = document.querySelector('.ens-cover-badge');
+      return { animation: getComputedStyle(bg).animationName, backdrop: getComputedStyle(badge).backdropFilter };
+    });
+    assert(mobileBlurCheck.animation === 'none' && mobileBlurCheck.backdrop === 'none', 'mobile should avoid live blur compositing');
     console.log('select sync:', stateA.track, 'A', stateA.time.toFixed(2) + 's', 'B', stateB.time.toFixed(2) + 's');
+    console.log('mobile blur:', 'preblur thumbnail + no CSS blur animation');
     await pageA.screenshot({ path: path.join(ROOT, 'docs', 'screens', 'ensemble-04-desktop-playing.png') });
     await pageB.screenshot({ path: path.join(ROOT, 'docs', 'screens', 'ensemble-10-mobile-playing.png') });
 

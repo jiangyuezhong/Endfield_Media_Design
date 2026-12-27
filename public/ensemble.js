@@ -310,6 +310,9 @@ export async function mountEnsemble(container) {
     dragFraction: 0,
     lastDriftCheck: 0,
     lastFrame: performance.now(),
+    liteMotion: typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
+      : false,
     lastVizPaint: 0,
     vizValues: new Float32Array(BAR_COUNT),
     vizTarget: new Float32Array(BAR_COUNT),
@@ -640,6 +643,37 @@ export async function mountEnsemble(container) {
     ctx.bgActive = ctx.bgActive === 'A' ? 'B' : 'A';
   }
 
+  /* Render a small pre-blurred backdrop once per track.  The browser only has
+     to upscale a tiny JPEG afterwards, so mobile WebViews never animate a
+     full-screen CSS filter (which caused periodic blank frames on Android). */
+  function makeBlurredBackdrop(img) {
+    try {
+      const sw = img.naturalWidth || img.width || 1;
+      const sh = img.naturalHeight || img.height || 1;
+      const w = 160;
+      const h = Math.max(1, Math.round(w * sh / sw));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const g = canvas.getContext('2d');
+      if (!g) return '';
+      g.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+      // Overscan slightly so a canvas blur never exposes transparent edges.
+      g.drawImage(img, -w * 0.07, -h * 0.07, w * 1.14, h * 1.14);
+      if ('filter' in g) {
+        try {
+          g.filter = 'blur(4px)';
+          g.drawImage(img, -w * 0.07, -h * 0.07, w * 1.14, h * 1.14);
+          g.filter = 'none';
+        } catch {}
+      }
+      return canvas.toDataURL('image/jpeg', 0.8);
+    } catch {
+      return '';
+    }
+  }
+
   function loadArt(track, token) {
     const art = track.art || (track.hasArt ? '/api/art/' + encodeURIComponent(track.id) + '?w=720' : '');
     if (!art) {
@@ -651,6 +685,7 @@ export async function mountEnsemble(container) {
     }
     const abs = new URL(art, location.origin).href;
     const pre = new Image();
+    pre.crossOrigin = 'anonymous';
     pre.onload = () => {
       if (!ctx.alive || token !== ctx.trackToken) return;
       el.ensCoverImg.classList.remove('is-ready');
@@ -660,7 +695,7 @@ export async function mountEnsemble(container) {
       };
       if (typeof el.ensCoverImg.decode === 'function') el.ensCoverImg.decode().then(show).catch(show);
       else requestAnimationFrame(show);
-      setBackdropArt(abs);
+      setBackdropArt(makeBlurredBackdrop(pre) || abs);
       syncEfmdAccent();
     };
     pre.onerror = () => {
@@ -825,7 +860,7 @@ export async function mountEnsemble(container) {
     let bass = 0;
     for (let k = 0; k < 6; k++) bass += ctx.vizValues[k];
     bass = clamp((bass / 6) * 1.35, 0, 1);
-    rootEl.style.setProperty('--bass', bass.toFixed(3));
+    if (!ctx.liteMotion) rootEl.style.setProperty('--bass', bass.toFixed(3));
   }
 
   // ----------------------------------------------------------------- progress

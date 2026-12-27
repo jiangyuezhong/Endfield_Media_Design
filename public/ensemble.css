@@ -21,7 +21,6 @@ body.ensemble-mode {
   --bass: 0;
   --lyric-scale: 1;
   --ens-bg-dim: 0.58;
-  --ens-bg-blur: 30px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -73,7 +72,10 @@ body.ensemble-mode {
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  filter: blur(var(--ens-bg-blur)) saturate(1.22) brightness(0.82);
+  /* The backdrop is pre-blurred at low resolution in ensemble.js.  Never put
+     a large CSS blur() on this animated layer: Android WebViews drop frames
+     (and briefly blank cover/text layers) while re-rasterising it every frame. */
+  filter: saturate(1.22) brightness(0.82);
   transform: scale(1.14);
   opacity: 0;
   transition: opacity 1.3s ease;
@@ -110,7 +112,6 @@ body.ensemble-mode {
     radial-gradient(42% 48% at 73% 16%, rgba(var(--accent-rgb), calc(0.24 + var(--bass) * 0.1)), transparent 70%),
     radial-gradient(40% 46% at 16% 86%, rgba(var(--accent-rgb), 0.12), transparent 72%);
   mix-blend-mode: screen;
-  filter: blur(10px);
   pointer-events: none;
 }
 
@@ -383,8 +384,7 @@ body.ensemble-mode {
   position: absolute;
   inset: 8%;
   border-radius: 30%;
-  background: rgba(var(--accent-rgb), 0.3);
-  filter: blur(58px);
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.4) 0%, rgba(var(--accent-rgb), 0.16) 48%, rgba(var(--accent-rgb), 0) 78%);
   opacity: calc(0.5 + var(--bass) * 0.35);
   transform: scale(calc(1 + var(--bass) * 0.06));
   pointer-events: none;
@@ -1536,6 +1536,25 @@ body.ensemble-mode {
     margin-top: 0.6rem;
     min-height: 2.1rem;
   }
+}
+
+/* Mobile GPUs (especially WebView) handle backdrop-filter and continuously
+   animated filter layers poorly.  Keep the look, but drop the live blur
+   compositing; the artwork already arrives pre-blurred. */
+@media (max-width: 900px), (pointer: coarse) {
+  .ens-bg__art.is-active {
+    animation: none;
+  }
+  .ens-cover-badge,
+  .ens-standby,
+  .ens-panel__backdrop,
+  .ens-overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ens-cover-badge { background: rgba(6, 8, 11, 0.86); }
+  .ens-standby { background: rgba(10, 12, 16, 0.86); }
+  .ens-panel__backdrop { background: rgba(3, 5, 8, 0.78); }
 }
 
 @media (prefers-reduced-motion: reduce) {

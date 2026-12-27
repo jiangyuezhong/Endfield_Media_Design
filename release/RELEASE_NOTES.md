@@ -1,6 +1,12 @@
-# EFMD v1.2.0
+# EFMD v1.2.1
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
+
+## v1.2.1 修复
+
+- **合奏页移动端闪屏修复**：封面背景改为在 160px 低分辨率 Canvas 上一次预模糊（输出小 JPEG），不再对全屏动态层使用 CSS `filter: blur()`；移动端关闭 `backdrop-filter` 和背景漂移动画，避免 Android WebView 周期性丢帧 / 封面短暂空白。桌面端同样使用预模糊，视觉保持。
+- 回归验证：在已连接的 Android 测试机上录制合奏页 8 秒，修复前逐帧亮度差峰值约 19.7（封面闪空），修复后最大约 0.8、无异常帧；`scripts/test-ensemble.mjs` 新增预模糊与移动端无实时模糊的断言并全部通过。
+- **版本**：`1.2.0 → 1.2.1`；Archive / Server APK versionCode `4 / 3`，Gecko `4`，Windows Setup ProductVersion `1.2.1`。
 
 ## v1.2.0 新增
 

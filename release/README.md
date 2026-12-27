@@ -11,11 +11,11 @@ Local latest builds, ready to attach to a GitHub Release.
 GitHub blocks files larger than 100 MB. Do **not** force-add the Server APK or Setup EXE. Create a release and attach them:
 
 ```bash
-gh release create v1.2.0 \
+gh release create v1.2.1 \
   release/EFMD-Archive.apk \
   release/EFMD-Setup.exe \
   release/EFMD-Server.apk \
-  --title "EFMD v1.2.0" --notes-file release/RELEASE_NOTES.md
+  --title "EFMD v1.2.1" --notes-file release/RELEASE_NOTES.md
 ```
 
 The files in this folder remain local; the repository is source-first. The full Server APK can always be rebuilt with `npm run server-apk` (requires NDK + nodejs-mobile) or downloaded from the Release.

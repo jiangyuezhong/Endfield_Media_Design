@@ -18,7 +18,7 @@ import { EnsembleStore, EnsembleError } from './ensemble.js';
 
 const HERE = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.resolve(HERE, '..');
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 
 function readConfig() {
   let file = {};

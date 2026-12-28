@@ -1,6 +1,11 @@
-# EFMD v1.3.0
+# EFMD v1.3.1
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
+
+## v1.3.1 修复
+
+- **Wallpaper 品牌图标恢复**：顶栏恢复使用 `assets/icons/efmd-512.png` 的 EFMD 原始字母组合图标，不再显示重做时误用的单字母「E」；预览图与文档截图同步更新。
+- **版本**：`1.3.0 → 1.3.1`；Archive / Server / Gecko versionCode `6 / 5 / 6`，Windows Setup ProductVersion `1.3.1`。
 
 ## v1.3.0 更新
 

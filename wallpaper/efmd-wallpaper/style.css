@@ -189,12 +189,14 @@ html[data-wp-mode='dark'] .paper__contour {
   place-items: center;
   width: clamp(40px, 3.4vw, 56px);
   aspect-ratio: 1 / 1;
-  background: var(--wp-signal);
-  color: var(--wp-on-signal);
-  font: 900 clamp(1.55rem, 2.15vw, 2.05rem) / 1 var(--font-ui);
-  font-stretch: 112%;
-  line-height: 1;
-  clip-path: polygon(0 0, 100% 0, 100% 76%, 72% 100%, 0 100%);
+  overflow: hidden;
+  background: var(--wp-panel);
+}
+.brand__seal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .brand__text {
@@ -796,7 +798,7 @@ html[data-wp-mode='dark'] .paper__contour {
     gap: 0.75rem;
     padding-top: 3px;
   }
-  .brand__seal { width: 38px; font-size: 1.55rem; }
+  .brand__seal { width: 38px; }
   .brand__text strong { font-size: 1.2rem; }
   .brand__text span { font-size: 0.46rem; letter-spacing: 0.13em; }
   .topbar__meta { gap: 0.75rem; }
@@ -847,7 +849,7 @@ html[data-wp-mode='dark'] .paper__contour {
 /* Phone in landscape: compact two-column layout. */
 @media (max-height: 560px) and (orientation: landscape) {
   .topbar { min-height: 48px; }
-  .brand__seal { width: 32px; font-size: 1.25rem; }
+  .brand__seal { width: 32px; }
   .brand__text strong { font-size: 1.02rem; }
   .brand__text span { display: none; }
   .signal { display: none; }
@@ -888,7 +890,7 @@ html[data-wp-mode='dark'] .paper__contour {
 
 @media (max-height: 760px) and (min-aspect-ratio: 1 / 1) and (min-width: 981px) {
   .topbar { min-height: 64px; }
-  .brand__seal { width: 42px; font-size: 1.65rem; }
+  .brand__seal { width: 42px; }
   .brand__text strong { font-size: 1.25rem; }
   .stage { gap: clamp(24px, 3.2vw, 54px); padding-top: 16px; padding-bottom: 10px; }
   .cover-shell, .facts { width: min(100%, 46vh, 400px); }

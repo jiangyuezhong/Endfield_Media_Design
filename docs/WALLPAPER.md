@@ -121,3 +121,4 @@ node scripts/make-wallpaper-preview.mjs
 - 封面取色依赖 Canvas 读取跨域图片；EFMD 的 CORS 头已满足，但若通过其他反代去掉了 `Access-Control-Allow-Origin`，会回退到主题色（或离线 `accent`），频谱 Web Audio 也可能退回系统音频/装饰波形。
 - 网易云下载的歌曲若没有内嵌封面，会显示 EFMD 暂无封面占位并采用主题色作为强调色，属正常情况。
 - 壁纸不负责拉起 EFMD 服务；请把 EFMD 设为开机启动，或让壁纸显示重连卡片等待服务恢复。
+- Wallpaper Engine 会缓存 `file://` 的脚本和样式；覆盖更新壁纸项目文件后，请用 Wallpaper Engine 的「打开壁纸」/重新选择该壁纸（或重启 Wallpaper Engine）让新版本生效。源码已给 `app.js` / `style.css` 加 `?v=1.4.1` 版本参数来避开旧缓存。若合奏同步不跟随，先确认壁纸页脚显示的服务器地址与网页 `/ensemble` 打开的服务器是同一台，再检查 `serverurl` 属性。

@@ -1848,7 +1848,17 @@
     // Wallpaper Engine delivers user properties right after load; wait a tick
     // so a custom server URL is applied before the first fetch.
     setTimeout(startPlaylist, 160);
-    if (state.shared.enabled) connectEnsembleSync();
+    // Wait for Wallpaper Engine's property payload before opening the SSE
+    // stream (900ms fallback for plain browser / query-only opens).  Otherwise
+    // a fresh page first connects to the default
+    // 127.0.0.1 room while the user's room lives on another LAN server, then
+    // has to tear the stream down and reconnect when `serverurl` arrives.
+    // If properties arrive later, applyProps() still reconnects immediately.
+    setTimeout(function () {
+      if (state.shared.enabled && !state.shared.eventSource && !state.shared.fallbackTimer) {
+        connectEnsembleSync();
+      }
+    }, 900);
 
     window.EFMD_WALLPAPER = {
       get state() {

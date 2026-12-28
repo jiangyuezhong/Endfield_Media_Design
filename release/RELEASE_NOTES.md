@@ -1,6 +1,13 @@
-# EFMD v1.4.0
+# EFMD v1.4.1
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
+
+## v1.4.1 修复
+
+- **Wallpaper 合奏同步恢复**：Wallpaper 的 `app.js` / `style.css` 引用加上版本参数（`?v=1.4.1`），避免 Wallpaper Engine 的 `file://` 页面缓存继续运行旧脚本（旧脚本没有合奏 SSE）；更新壁纸项目后重新加载一次即可。
+- **启动时不再先连错服务器**：把首次 `connectEnsembleSync()` 延后到 Wallpaper Engine 的 `serverurl` 属性到达之后（250ms），避免先连接默认 `127.0.0.1:8787` 的另一个空合奏房间、再断线重连；属性晚到时仍会通过 `applyProps` 立即重连。
+- **验证**：本地 `scripts/test-ensemble.mjs` 全套通过；另用 Wallpaper Engine 命令行 `-control openWallpaper` 实际重载 `index1` 项目，确认其 SSE 连接到 `192.168.5.159:8787` 并能随网页点歌即时切换曲目（新请求/音频连接来自 `webwallpaper64` 进程）。
+- **版本**：`1.4.0 → 1.4.1`；Archive / Server / Gecko versionCode `8 / 7 / 8`，Windows Setup ProductVersion `1.4.1`。
 
 ## v1.4.0 更新
 

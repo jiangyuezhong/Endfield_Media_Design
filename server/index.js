@@ -18,7 +18,7 @@ import { EnsembleStore, EnsembleError } from './ensemble.js';
 
 const HERE = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.resolve(HERE, '..');
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 
 function readConfig() {
   let file = {};
@@ -198,6 +198,15 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+if (process.env.EFMD_ACCESS_LOG) {
+  app.use((req, res, next) => {
+    try {
+      fs.appendFileSync(process.env.EFMD_ACCESS_LOG, new Date().toISOString() + ' ' + req.method + ' ' + req.originalUrl + ' origin=' + (req.headers.origin || '-') + ' ua=' + String(req.headers['user-agent'] || '').slice(0, 90) + '\n');
+    } catch {}
+    next();
+  });
+}
 
 const security = new SecurityStore(ROOT);
 const sessions = new Map();

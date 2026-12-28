@@ -42,7 +42,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String DISCOVERY_URL = "file:///android_asset/discovery.html";
-    private static final String VERSION = "1.4.0";
+    private static final String VERSION = "1.4.1";
     private static final int REQ_FILE = 47;
     private static final int REQ_NOTICE = 48;
     private static java.lang.ref.WeakReference<WebView> sWeb = new java.lang.ref.WeakReference<>(null);

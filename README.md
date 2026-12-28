@@ -224,7 +224,7 @@ node server/index.js --library "D:\照片和音乐" --port 8787
 
 ## Android APK
 
-**安装包：** [`dist/EFMD-Archive.apk`](dist/EFMD-Archive.apk)（v1.4.0）
+**安装包：** [`dist/EFMD-Archive.apk`](dist/EFMD-Archive.apk)（v1.4.1）
 网页下载副本：`http://<电脑IP>:8787/download/EFMD-Archive.apk`
 
 - 最低 Android 6（API 23），目标 API 35。

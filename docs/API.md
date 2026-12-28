@@ -33,14 +33,14 @@
 发现服务用，不含媒体信息。
 
 ```json
-{ "service": "efmd", "protocol": 1, "name": "EFMD ARCHIVE", "version": "1.4.0", "port": 8787 }
+{ "service": "efmd", "protocol": 1, "name": "EFMD ARCHIVE", "version": "1.4.1", "port": 8787 }
 ```
 
 ### GET /api/version
 
 ```json
 {
-  "service": "efmd", "api": 1, "protocol": 1, "version": "1.4.0", "name": "EFMD ARCHIVE",
+  "service": "efmd", "api": 1, "protocol": 1, "version": "1.4.1", "name": "EFMD ARCHIVE",
   "extensions": [{ "id": "example-metadata", "version": "1.0.0", "basePath": "/api/ext/example-metadata" }]
 }
 ```
@@ -276,7 +276,7 @@ for (const c of lib.collections) {
   "service": "efmd",
   "protocol": 1,
   "name": "EFMD ARCHIVE",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "port": 8787,
   "scheme": "http",
   "addresses": ["192.168.5.35"],

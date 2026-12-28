@@ -62,8 +62,8 @@ run(path.join(BUILD_TOOLS, 'aapt2.exe'), [
   '--auto-add-overlay',
   '--min-sdk-version', '24',
   '--target-sdk-version', '35',
-  '--version-code', '6',
-  '--version-name', '1.4.0',
+  '--version-code', '7',
+  '--version-name', '1.4.1',
 ]);
 
 // Compile Java.

@@ -62,8 +62,8 @@ run(path.join(BT, 'aapt2.exe'), [
   '--auto-add-overlay',
   '--min-sdk-version', '23',
   '--target-sdk-version', '35',
-  '--version-code', '7',
-  '--version-name', '1.4.0',
+  '--version-code', '8',
+  '--version-name', '1.4.1',
 ]);
 
 // 2. java -> dex

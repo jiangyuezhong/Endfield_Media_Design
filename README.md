@@ -224,7 +224,7 @@ node server/index.js --library "D:\照片和音乐" --port 8787
 
 ## Android APK
 
-**安装包：** [`dist/EFMD-Archive.apk`](dist/EFMD-Archive.apk)（v1.3.1）
+**安装包：** [`dist/EFMD-Archive.apk`](dist/EFMD-Archive.apk)（v1.4.0）
 网页下载副本：`http://<电脑IP>:8787/download/EFMD-Archive.apk`
 
 - 最低 Android 6（API 23），目标 API 35。
@@ -311,7 +311,7 @@ npm run server-apk
 
 - **点歌系统（仅网页端）**：右上角「点歌 / SEARCH」打开搜索面板，搜索 EFMD 音乐库（歌曲名 / 作者 / 专辑 / 文件夹）；「立即播放」让所有设备立即切歌，「点歌」加入共享队列；支持查看与移除队列、底部「结束合奏」清空房间。
 - **同步播放**：当前曲目、播放/暂停、拖动进度、下一首、播放结束自动切队列都会广播给所有打开的 `/ensemble` 页面和 EFMD Wallpaper；各端按服务端 `positionMs + 本地时钟` 外推进度并在偏差 >1.25s 时自动 seek 校正。
-- **播放器样式**：封面档案卡、模糊动态背景、进度条、粒子与 LRC 居中高亮歌词；网页端合奏页不带频谱，实时频谱只保留在 Wallpaper 中；手机竖屏 / 横屏 / 平板均适配。
+- **播放器样式**：与 Wallpaper 共用纸墨设计语言与版式——直角封面画框、硬斜线阴影、等高线纸面、三色起始条、细线分区、真实曲目编号与宽体 Saira / 粗体 MiSans 字体；LRC 居中高亮歌词、进度条与播放控制；网页端合奏页不带频谱，实时频谱只保留在 Wallpaper 中；手机竖屏 / 横屏 / 平板均适配。配色从 EFMD 根主题变量读取。
 - **Wallpaper 联动**：网页合奏有活跃曲目时，EFMD Wallpaper 自动进入合奏模式同步播放同一首歌；清空合奏后恢复自己的播放列表；壁纸没有搜索/控制 UI。
 - 所有主题的「其他」分组都会自动补上「合奏」入口（主题仍可用 `visible:false` 显式隐藏）；`server/index.js` 增加 CORS 预检支持，便于 `file://` 壁纸 POST 状态。完整接口、实现与验证见 [`docs/ENSEMBLE.md`](docs/ENSEMBLE.md)；自动化验证：`node scripts/test-ensemble.mjs`。
 

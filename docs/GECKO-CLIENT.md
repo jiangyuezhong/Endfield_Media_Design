@@ -8,7 +8,7 @@
 - 架构：`arm64-v8a`；最低 Android 8.0（API 26，GeckoView 146 的硬性要求）
 - 体积：约 88 MB
 - 签名：与原客户端相同的开发密钥（`android/debug.keystore`）
-- 当前版本：`1.3.1`（versionCode 6）
+- 当前版本：`1.4.0`（versionCode 7）
 
 ## 功能
 

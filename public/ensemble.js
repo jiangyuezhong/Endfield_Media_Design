@@ -107,26 +107,22 @@ function readEfmdAccentRgb() {
 
 function template() {
   return `
-  <div class="ens-bg" aria-hidden="true">
-    <div class="ens-bg__art" id="ensBgA"></div>
-    <div class="ens-bg__art" id="ensBgB"></div>
-    <div class="ens-bg__scrim"></div>
-    <div class="ens-bg__tint"></div>
-    <div class="ens-bg__glow"></div>
-    <div class="ens-bg__grid"></div>
-    <div class="ens-bg__vignette"></div>
-    <div class="ens-bg__grain"></div>
+  <div class="ens-tri" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="ens-paper" aria-hidden="true">
+    <div class="ens-paper__contour ens-paper__contour--a"></div>
+    <div class="ens-paper__contour ens-paper__contour--b"></div>
+    <div class="ens-paper__rail"></div>
   </div>
-  <canvas class="ens-dust" id="ensDust" aria-hidden="true"></canvas>
 
   <header class="ens-topbar">
     <div class="ens-brand">
       <img src="/assets/icon-192.png" alt="" />
-      <div><strong>EFMD</strong><span>ACOUSTIC ARCHIVE / 合奏 ENSEMBLE</span></div>
+      <div><strong>EFMD</strong><span>LOCAL ARCHIVE / 合奏 ENSEMBLE</span></div>
     </div>
     <div class="ens-topbar__right">
       <div class="ens-signal" id="ensSignal" data-state="linking"><i></i><span id="ensSignalText">LINKING</span></div>
       <div class="ens-clock">
+        <span class="ens-clock__label">// LOCAL TIME</span>
         <div class="ens-clock__time" id="ensClockTime">--:--</div>
         <div class="ens-clock__date" id="ensClockDate">—</div>
       </div>
@@ -140,11 +136,10 @@ function template() {
   <main class="ens-stage">
     <section class="ens-cover-col">
       <div class="ens-cover-shell">
-        <div class="ens-cover-glow" aria-hidden="true"></div>
+        <div class="ens-cover-hatch" aria-hidden="true"></div>
         <figure class="ens-cover">
           <div class="ens-cover__fallback"><img src="/assets/icon-192.png" alt="" /><span>EFMD · 合奏</span></div>
           <img class="ens-cover__img" id="ensCoverImg" alt="" />
-          <div class="ens-cover__sheen" aria-hidden="true"></div>
         </figure>
         <div class="ens-cover-badge"><i></i><span id="ensCoverBadgeLabel">合奏 · 待机</span><b id="ensCoverBadgeIndex">IDLE</b></div>
       </div>
@@ -157,7 +152,7 @@ function template() {
 
     <section class="ens-content-col">
       <div class="ens-track-head">
-        <p class="ens-eyebrow"><span id="ensEyebrowFolder">合奏 · ENSEMBLE</span><span class="ens-eyebrow__sep">/</span><span id="ensEyebrowIndex">STANDBY</span></p>
+        <p class="ens-eyebrow"><span class="ens-eyebrow__slash">//</span><span id="ensEyebrowFolder">合奏 · ENSEMBLE</span><span class="ens-eyebrow__sep">/</span><span id="ensEyebrowIndex">STANDBY</span></p>
         <h1 class="ens-title" id="ensTitle">合奏待机</h1>
         <p class="ens-subtitle"><span id="ensArtist">搜索并点一首歌</span><span class="ens-dot"></span><span id="ensAlbum">设备与 EFMD Wallpaper 同步播放</span></p>
       </div>
@@ -198,7 +193,7 @@ function template() {
   </main>
 
   <footer class="ens-footer">
-    <span>EFMD · ENSEMBLE PLAYBACK</span>
+    <span>// EFMD / ENSEMBLE PLAYBACK</span>
     <span id="ensFooterState">连接合奏状态…</span>
   </footer>
 
@@ -287,8 +282,6 @@ export async function mountEnsemble(container) {
     needsGesture: false,
     connection: 'linking',
     accentRgb: readEfmdAccentRgb(),
-    bgActive: 'A',
-    bgUrl: '',
     eventSource: null,
     pollTimer: null,
     fallbackTimer: null,
@@ -305,9 +298,6 @@ export async function mountEnsemble(container) {
     dragFraction: 0,
     lastDriftCheck: 0,
     lastFrame: performance.now(),
-    dustParticles: [],
-    dustLast: 0,
-    dustCtx: null,
     lastTimeText: '',
     lastDurText: '',
     overlayKind: null,
@@ -323,7 +313,7 @@ export async function mountEnsemble(container) {
   // --------------------------------------------------------------- element refs
   const el = {};
   [
-    'ensBgA', 'ensBgB', 'ensDust', 'ensSignal', 'ensSignalText', 'ensClockTime', 'ensClockDate',
+    'ensSignal', 'ensSignalText', 'ensClockTime', 'ensClockDate',
     'ensSearchBtn', 'ensExitBtn', 'ensCoverImg', 'ensCoverBadgeLabel', 'ensCoverBadgeIndex',
     'ensFactArtist', 'ensFactAlbum', 'ensFactFormat', 'ensEyebrowFolder', 'ensEyebrowIndex',
     'ensTitle', 'ensArtist', 'ensAlbum', 'ensLyricsState', 'ensLyricsViewport', 'ensLyricsTrack',
@@ -603,68 +593,11 @@ export async function mountEnsemble(container) {
   }
 
   // ----------------------------------------------------------- cover / accent
-  function setBackdropArt(url) {
-    const a = el.ensBgA, b = el.ensBgB;
-    const active = ctx.bgActive === 'A' ? a : b;
-    const other = ctx.bgActive === 'A' ? b : a;
-    if (!url) {
-      ctx.bgUrl = '';
-      a.classList.remove('is-active');
-      b.classList.remove('is-active');
-      return;
-    }
-    const abs = new URL(url, location.origin).href;
-    if (ctx.bgUrl === abs) {
-      if (!active.classList.contains('is-active') && !other.classList.contains('is-active')) {
-        active.style.backgroundImage = 'url("' + abs.replace(/"/g, '%22') + '")';
-        active.classList.add('is-active');
-      }
-      return;
-    }
-    ctx.bgUrl = abs;
-    other.style.backgroundImage = 'url("' + abs.replace(/"/g, '%22') + '")';
-    other.classList.add('is-active');
-    active.classList.remove('is-active');
-    ctx.bgActive = ctx.bgActive === 'A' ? 'B' : 'A';
-  }
-
-  /* Render a small pre-blurred backdrop once per track.  The browser only has
-     to upscale a tiny JPEG afterwards, so mobile WebViews never animate a
-     full-screen CSS filter (which caused periodic blank frames on Android). */
-  function makeBlurredBackdrop(img) {
-    try {
-      const sw = img.naturalWidth || img.width || 1;
-      const sh = img.naturalHeight || img.height || 1;
-      const w = 160;
-      const h = Math.max(1, Math.round(w * sh / sw));
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const g = canvas.getContext('2d');
-      if (!g) return '';
-      g.imageSmoothingEnabled = true;
-      if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
-      // Overscan slightly so a canvas blur never exposes transparent edges.
-      g.drawImage(img, -w * 0.07, -h * 0.07, w * 1.14, h * 1.14);
-      if ('filter' in g) {
-        try {
-          g.filter = 'blur(4px)';
-          g.drawImage(img, -w * 0.07, -h * 0.07, w * 1.14, h * 1.14);
-          g.filter = 'none';
-        } catch {}
-      }
-      return canvas.toDataURL('image/jpeg', 0.8);
-    } catch {
-      return '';
-    }
-  }
-
   function loadArt(track, token) {
     const art = track.art || (track.hasArt ? '/api/art/' + encodeURIComponent(track.id) + '?w=720' : '');
     if (!art) {
       el.ensCoverImg.classList.remove('is-ready');
       el.ensCoverImg.removeAttribute('src');
-      setBackdropArt('');
       syncEfmdAccent();
       return;
     }
@@ -680,72 +613,15 @@ export async function mountEnsemble(container) {
       };
       if (typeof el.ensCoverImg.decode === 'function') el.ensCoverImg.decode().then(show).catch(show);
       else requestAnimationFrame(show);
-      setBackdropArt(makeBlurredBackdrop(pre) || abs);
       syncEfmdAccent();
     };
     pre.onerror = () => {
       if (!ctx.alive || token !== ctx.trackToken) return;
       el.ensCoverImg.classList.remove('is-ready');
       el.ensCoverImg.removeAttribute('src');
-      setBackdropArt('');
       syncEfmdAccent();
     };
     pre.src = abs;
-  }
-
-  // ----------------------------------------------------------- visuals: dust
-  function setupDust() {
-    const canvas = el.ensDust;
-    ctx.dustCtx = canvas.getContext('2d');
-    resizeDust();
-  }
-  function resizeDust() {
-    if (!ctx.dustCtx) return;
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    el.ensDust.width = Math.max(1, Math.round(w * dpr));
-    el.ensDust.height = Math.max(1, Math.round(h * dpr));
-    ctx.dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.dustW = w;
-    ctx.dustH = h;
-    const count = clamp(Math.round((w * h) / 46000), 18, 64);
-    if (ctx.dustParticles.length !== count) {
-      ctx.dustParticles = [];
-      for (let i = 0; i < count; i++) {
-        ctx.dustParticles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: 0.55 + Math.random() * 1.7,
-          vy: -(2.5 + Math.random() * 9),
-          drift: 4 + Math.random() * 14,
-          phase: Math.random() * Math.PI * 2,
-          alpha: 0.08 + Math.random() * 0.26,
-          accent: Math.random() < 0.32
-        });
-      }
-    }
-  }
-  function drawDust(now, dt) {
-    if (!ctx.dustCtx) return;
-    if (now - ctx.dustLast < 32) return;
-    ctx.dustLast = now;
-    const c = ctx.dustCtx;
-    c.clearRect(0, 0, ctx.dustW, ctx.dustH);
-    const rgb = ctx.accentRgb;
-    const base = 'rgba(243,239,228,';
-    const accent = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',';
-    for (const p of ctx.dustParticles) {
-      p.y += p.vy * dt;
-      p.x += Math.sin(now * 0.00035 + p.phase) * p.drift * dt;
-      if (p.y < -8) { p.y = ctx.dustH + 8; p.x = Math.random() * ctx.dustW; }
-      if (p.x < -8) p.x = ctx.dustW + 8;
-      else if (p.x > ctx.dustW + 8) p.x = -8;
-      c.beginPath();
-      c.fillStyle = (p.accent ? accent : base) + p.alpha.toFixed(3) + ')';
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
-    }
   }
 
   // ----------------------------------------------------------------- progress
@@ -836,7 +712,6 @@ export async function mountEnsemble(container) {
     el.ensCoverBadgeIndex.textContent = 'IDLE';
     el.ensCoverImg.classList.remove('is-ready');
     el.ensCoverImg.removeAttribute('src');
-    setBackdropArt('');
     syncEfmdAccent();
     el.ensQualityInfo.textContent = '—';
     el.ensLyricsState.textContent = '—';
@@ -1435,7 +1310,6 @@ export async function mountEnsemble(container) {
 
     ctx.onResize = () => {
       if (!ctx.alive) return;
-      resizeDust();
       updateProgressDom();
       if (ctx.lyrics.length) centerLyricsInstant();
     };
@@ -1454,7 +1328,6 @@ export async function mountEnsemble(container) {
       ctx.lastDriftCheck = now;
       syncAudioToState(false);
     }
-    drawDust(now, dt);
   }
 
   // --------------------------------------------------------------------- init
@@ -1463,7 +1336,6 @@ export async function mountEnsemble(container) {
     if (ctx.alive) syncEfmdAccent();
   };
   window.addEventListener('efmd-accent-change', ctx.onEfmdAccentChange);
-  setupDust();
   wireSearch();
   wireProgress();
   wireAudio();

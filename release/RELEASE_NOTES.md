@@ -1,6 +1,14 @@
-# EFMD v1.3.1
+# EFMD v1.4.0
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
+
+## v1.4.0 更新
+
+- **网页合奏与 Wallpaper 共用纸墨设计语言与前端版式**：`/ensemble` 重做为与 EFMD Wallpaper 相同的纸墨页面——原始 EFMD 图标、三色起始条、纸色 + 等高线背景、直角封面画框 + 硬斜线阴影、真实曲目编号与计数、宽体 Saira 英文眉标 / 粗体 MiSans 中文标题、细线分区、下划线式进度条与切角控制按钮。
+- **共用主题配色**：合奏页读取 EFMD 根变量 `--ef-paper / --ef-panel / --ef-ink / --ef-ink-2 / --ef-rule / --ef-chip / --ef-signal / --ef-on-signal / --ef-tri-*`，与 Wallpaper 的主题 tokens 同步；强调色仍服从 EFMD 配色 / 自定义 / 莫奈取色。
+- **移除旧视觉层**：合奏页不再加载模糊封面动态背景、`ens-bg` 光晕、粒子 Canvas、封面 glow 或封面取色层；点歌面板 / 队列 / 结果列表同步改成纸墨表格样式，保持点歌、立即播放、队列与「结束合奏」功能。网页合奏仍不含频谱；Wallpaper 频谱保留。
+- **测试**：`scripts/test-ensemble.mjs` 增加「无旧背景/粒子/频谱层、使用纸墨等高线与硬阴影」断言并通过；`ensemble-01/02/04/05/10/11/20` 与 `ensemble-vp-*` 截图全部重新生成。
+- **版本**：`1.3.1 → 1.4.0`；Archive / Server / Gecko versionCode `7 / 6 / 7`，Windows Setup ProductVersion `1.4.0`。
 
 ## v1.3.1 修复
 

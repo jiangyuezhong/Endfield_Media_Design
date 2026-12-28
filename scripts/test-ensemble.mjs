@@ -89,20 +89,27 @@ async function main() {
     assert(stateA.track === trackA.name && stateB.track === trackA.name, 'both devices should show ' + trackA.name);
     assert(stateA.accent === '42, 157, 143', 'Ensemble should keep the EFMD accent after artwork loads');
     assert(Math.abs(stateA.time - stateB.time) < 1.5, 'A/B playback time should stay within 1.5s');
-    const blurCheck = await pageA.evaluate(() => {
-      const bg = document.querySelector('.ens-bg__art.is-active');
-      return { filter: getComputedStyle(bg).filter, image: getComputedStyle(bg).backgroundImage.slice(0, 32) };
+    const designCheck = await pageA.evaluate(() => {
+      const root = document.getElementById('ensemble-root');
+      const cs = getComputedStyle(root);
+      return {
+        bg: cs.backgroundColor,
+        ink: cs.getPropertyValue('--ens-ink').trim(),
+        tri: getComputedStyle(document.querySelector('.ens-tri i')).backgroundColor,
+        oldLayers: document.querySelectorAll('.ens-bg, #ensBgA, #ensBgB, #ensDust, .ens-spectrum, #ensViz, .ens-cover-glow').length,
+        coverHatch: Boolean(document.querySelector('.ens-cover-hatch')),
+        paper: Boolean(document.querySelector('.ens-paper')),
+      };
     });
-    assert(!blurCheck.filter.includes('blur('), 'backdrop must not animate a CSS blur filter');
-    assert(blurCheck.image.startsWith('url("data:image/jpeg'), 'backdrop should be the pre-blurred thumbnail');
-    const mobileBlurCheck = await pageB.evaluate(() => {
-      const bg = document.querySelector('.ens-bg__art.is-active');
-      const badge = document.querySelector('.ens-cover-badge');
-      return { animation: getComputedStyle(bg).animationName, backdrop: getComputedStyle(badge).backdropFilter };
-    });
-    assert(mobileBlurCheck.animation === 'none' && mobileBlurCheck.backdrop === 'none', 'mobile should avoid live blur compositing');
+    assert(designCheck.oldLayers === 0, 'dark blurred/particle/spectrum layers must be removed from web Ensemble');
+    assert(designCheck.coverHatch && designCheck.paper, 'web Ensemble should use the Wallpaper paper + hatch grammar');
+    const mobileDesign = await pageB.evaluate(() => ({
+      backdrop: getComputedStyle(document.querySelector('.ens-cover-badge')).backdropFilter,
+      oldLayers: document.querySelectorAll('.ens-bg, #ensDust, .ens-cover-glow').length,
+    }));
+    assert(mobileDesign.backdrop === 'none' && mobileDesign.oldLayers === 0, 'mobile Ensemble should use the shared paper design without blur layers');
     console.log('select sync:', stateA.track, 'A', stateA.time.toFixed(2) + 's', 'B', stateB.time.toFixed(2) + 's');
-    console.log('mobile blur:', 'preblur thumbnail + no CSS blur animation');
+    console.log('shared design:', 'paper + ink, contour + hatch, no blur/particle/spectrum layers');
     await pageA.screenshot({ path: path.join(ROOT, 'docs', 'screens', 'ensemble-04-desktop-playing.png') });
     await pageB.screenshot({ path: path.join(ROOT, 'docs', 'screens', 'ensemble-10-mobile-playing.png') });
 

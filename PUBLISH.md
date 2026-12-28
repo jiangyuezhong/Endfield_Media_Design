@@ -8,7 +8,7 @@ This folder is a clean, source-first repository. Large release binaries are pres
 cd github
 git init -b main
 git add .
-git commit -m "Initial open-source release: EFMD v1.3.0"
+git commit -m "Initial open-source release: EFMD v1.4.0"
 git remote add origin git@github.com:<you>/<repo>.git
 git push -u origin main
 ```
@@ -33,11 +33,11 @@ GitHub file limit: **100 MB per file**.
 Create a release and attach the ignored files from your local folder:
 
 ```bash
-gh release create v1.3.0 \
+gh release create v1.4.0 \
   release/EFMD-Archive.apk \
   release/EFMD-Setup.exe \
   release/EFMD-Server.apk \
-  --title "EFMD v1.3.0" \
+  --title "EFMD v1.4.0" \
   --notes-file release/RELEASE_NOTES.md
 ```
 

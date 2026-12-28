@@ -1,6 +1,6 @@
 # 合奏 / Ensemble · 多设备同步播放
 
-网页导航「其他 → 合奏」(`/ensemble`) 是一个全屏的 **EFMD Wallpaper 风格播放器**，同时作为「合奏房间」的网页端点歌台：所有打开该页面的浏览器、以及运行中的 **EFMD Wallpaper**，都从服务端同一份共享状态播放同一首歌，进度对齐、队列共享。
+网页导航「其他 → 合奏」(`/ensemble`) 是一个采用与 **EFMD Wallpaper 共通纸墨设计语言与版式**的全屏播放器，同时作为「合奏房间」的网页端点歌台：所有打开该页面的浏览器、以及运行中的 **EFMD Wallpaper**，都从服务端同一份共享状态播放同一首歌，进度对齐、队列共享。
 
 ![合奏 · 共享播放](screens/ensemble-04-desktop-playing.png)
 
@@ -19,7 +19,7 @@
 
 ### 控制与显示
 
-- 当前曲目：封面档案卡、模糊动态背景、EFMD 当前强调色、标题 / 作者 / 专辑 / 格式、LRC 同步歌词（当前行高亮居中、前后行渐隐）。
+- 当前曲目：与 Wallpaper 同款的直角封面画框 + 硬斜线阴影、纸色 + 墨色 + 等高线底、真实曲目编号 / 时间 / 库计数、EFMD 当前强调色、标题 / 作者 / 专辑 / 格式、LRC 同步歌词（当前行高亮居中、前后行渐隐）。
 - 播放控制：播放/暂停、下一首（从队列取歌；队列为空则重播当前曲目）、可拖动进度条（手机可触摸拖动、键盘 ←/→ 10 秒步进）；空格键播放/暂停，Esc 关闭搜索面板。
 - 合奏页不带频谱；实时的柱条 / 波形频谱只保留在 EFMD Wallpaper 中。
 - 合奏状态指示：`LIVE`（共享播放中）/ `STANDBY`（连接正常、等待点歌）/ `OFFLINE`（服务断开，自动重连）。
@@ -90,9 +90,9 @@
 ## 网页端实现
 
 - 路由：`public/app.js` 中 `NAV_META.ensemble`、`DEFAULT_NAV_ENTRIES`、`setNav()`、`route()` 新增 `/ensemble`；`route()` 离开时调用 `unmountEnsemble()`；安卓返回键（`window.EFMD_back`）在合奏页会返回资料库。
-- 页面模块：`public/ensemble.js`（挂载到 `document.body` 的 `.ensemble-root` 全屏层，`body.ensemble-mode` 禁止底层滚动）。内部维护独立 `Audio`、EFMD 配色、LRC 解析、歌词居中、粒子 Canvas、进度拖动与 SSE 重连（SSE 断开时每 2s 轮询兜底，15s 全量校准一次）。
-- 样式：`public/ensemble.css`（全部作用域限定在 `.ensemble-root` / `ens-*` 前缀，不污染站点主题；暗色暖调 + 强调色跟随 EFMD）。
-- 配色：合奏页的按钮、进度条、粒子与光晕统一读取 EFMD 的当前强调色 `--ef-signal`（「其他 → 外观 → 配色」里的预设 / 自定义颜色 / 系统莫奈取色都会生效），不再从封面取色；切换配色会通过 `efmd-accent-change` 事件即时更新，切歌和加载封面不会把它改回琥珀色。
+- 页面模块：`public/ensemble.js`（挂载到 `document.body` 的 `.ensemble-root` 全屏层，`body.ensemble-mode` 禁止底层滚动）。内部维护独立 `Audio`、EFMD 配色、LRC 解析、歌词居中、进度拖动与 SSE 重连（SSE 断开时每 2s 轮询兜底，15s 全量校准一次）；不加载模糊封面背景、粒子或频谱。
+- 样式：`public/ensemble.css`（全部作用域限定在 `.ensemble-root` / `ens-*` 前缀，不污染站点主题）。从 EFMD 页面根变量读取 `--ef-paper / --ef-panel / --ef-ink / --ef-ink-2 / --ef-rule / --ef-chip / --ef-signal / --ef-on-signal / --ef-tri-*`，与 Wallpaper 保持同一套纸墨排版：三角起始色带、等高线、细线分区、直角画框、宽体 Saira 英文眉标 + MiSans 中文粗标题；不再使用模糊动态背景、发光、渐变或粒子。
+- 配色：合奏页的按钮、进度条、当前歌词标记统一读取 EFMD 的当前强调色 `--ef-signal`（「其他 → 外观 → 配色」里的预设 / 自定义颜色 / 系统莫奈取色都会生效），不再从封面取色；切换配色会通过 `efmd-accent-change` 事件即时更新，切歌和加载封面不会把它改回琥珀色。
 - 高斯模糊：封面加载时在 160px 低分辨率 Canvas 上预模糊并输出小 JPEG，背景层不再使用全屏 CSS `filter: blur()`；移动端同时关闭背景漂移动画与 `backdrop-filter`，避免 Android WebView 因全屏模糊重栅格化而产生周期性闪屏/封面短暂消失。
 - 调试：`window.EFMD_ENSEMBLE.state` 返回当前连接 / 曲目 / 播放 / 目标进度 / 队列 / 歌词位置 / 强调色等，`window.EFMD_ENSEMBLE.refresh()` 主动拉取快照。
 - 无人值守稳定性：自动播放被浏览器拦截时显示「点击开始播放」遮罩，任意点击恢复；`loadedmetadata` 后按目标进度 seek 再播放；播放失败/加载失败会重试当前共享曲目而不会擅自从自己的播放列表切歌。
@@ -132,7 +132,7 @@ ALL ENSEMBLE CHECKS PASSED
 - 两个独立浏览器上下文（桌面 1440×900 + 手机 390×844）通过真实 UI 操作：搜索 → 立即播放、手机暂停/恢复、手机点击进度条 50%、加入队列、下一首、结束合奏；两端音频时间差约 0.02–0.10s。
 - 手机竖屏、横屏 844×390、平板 1024×768 均无横向溢出（竖屏 / 平板纵向无滚动，手机横屏使用紧凑两栏布局）。
 - `file://` 壁纸通过 CORS 预检 `POST /api/ensemble/command` 成功（200，队列同步）；清空后壁纸恢复自己的随机播放。
-- 截图：`docs/screens/ensemble-01-standby.png`、`ensemble-02-search.png`、`ensemble-03-playing.png`、`ensemble-04-desktop-playing.png`、`ensemble-05-search-queue.png`、`ensemble-10-mobile-playing.png`、`ensemble-11-mobile-standby.png`、`ensemble-20-wallpaper-shared.png`、`ensemble-vp-*.png`。
+- 截图：`docs/screens/ensemble-01-standby.png`、`ensemble-02-search.png`、`ensemble-04-desktop-playing.png`、`ensemble-05-search-queue.png`、`ensemble-10-mobile-playing.png`、`ensemble-11-mobile-standby.png`、`ensemble-20-wallpaper-shared.png`、`ensemble-vp-*.png`。
 
 ## 边界
 

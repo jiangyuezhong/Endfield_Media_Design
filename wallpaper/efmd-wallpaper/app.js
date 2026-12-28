@@ -6,6 +6,20 @@
   'use strict';
 
   var BAR_COUNT = 48;
+  var DEFAULT_THEME_ACCENT = [255, 179, 31];
+  var THEME_DEFAULTS = {
+    paper: '#f3f1ea',
+    panel: '#ffffff',
+    ink: '#161616',
+    ink2: '#5c5c5c',
+    rule: '#d9d9d6',
+    chip: '#e4e4e0',
+    signal: '#ffb31f',
+    onSignal: '#161616',
+    triA: '#ff00f0',
+    triB: '#ffb31f',
+    triC: '#00ffa2'
+  };
 
   var DEFAULTS = {
     serverurl: 'http://127.0.0.1:8787',
@@ -21,10 +35,8 @@
     vizstyle: 'bars',
     showprogress: true,
     tintfromcover: true,
-    accent: '1.0 0.70 0.12',
-    particles: true,
-    blur: 30,
-    dim: 58
+    followtheme: true,
+    accent: '1.0 0.70 0.12'
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -129,6 +141,13 @@
     reloadTimer: null,
     loadSeq: 0,
     coverAccent: null,
+    themeId: null,
+    themeAccentRgb: DEFAULT_THEME_ACCENT.slice(),
+    themeLoaded: false,
+    themeSeq: 0,
+    inkRgb: [22, 22, 22],
+    accentRgb: DEFAULT_THEME_ACCENT.slice(),
+    accentSource: 'theme',
     bgActive: 'A',
     bgUrl: '',
     enginePaused: false,
@@ -180,6 +199,18 @@
     return [255, 179, 31];
   }
 
+  function parseCssColor(value) {
+    var raw = String(value == null ? '' : value).trim();
+    var hex = raw.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      var h = hex[1].length === 3 ? hex[1].replace(/(.)/g, '$1$1') : hex[1];
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    var rgb = raw.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+    if (rgb) return [Math.round(Number(rgb[1])), Math.round(Number(rgb[2])), Math.round(Number(rgb[3]))];
+    return null;
+  }
+
   function normalizeProps(raw) {
     var out = {};
     var src = raw || {};
@@ -209,10 +240,8 @@
     }
     if (has('showprogress')) out.showprogress = boolVal(val('showprogress'), DEFAULTS.showprogress);
     if (has('tintfromcover')) out.tintfromcover = boolVal(val('tintfromcover'), DEFAULTS.tintfromcover);
+    if (has('followtheme')) out.followtheme = boolVal(val('followtheme'), DEFAULTS.followtheme);
     if (has('accent')) out.accent = String(val('accent') || DEFAULTS.accent);
-    if (has('particles')) out.particles = boolVal(val('particles'), DEFAULTS.particles);
-    if (has('blur')) out.blur = numVal(val('blur'), DEFAULTS.blur, 0, 60);
-    if (has('dim')) out.dim = numVal(val('dim'), DEFAULTS.dim, 25, 85);
     return out;
   }
 
@@ -225,7 +254,53 @@
     if (params.has('shuffle')) out.shuffle = params.get('shuffle') !== '0';
     if (params.has('volume')) out.volume = params.get('volume');
     if (params.has('vizstyle')) out.vizstyle = params.get('vizstyle');
+    if (params.has('tintfromcover')) out.tintfromcover = params.get('tintfromcover') !== '0';
+    if (params.has('followtheme')) out.followtheme = params.get('followtheme') !== '0';
+    if (params.has('showviz')) out.showviz = params.get('showviz') !== '0';
     return normalizeProps(out);
+  }
+
+  // Follow the installed EFMD theme palette (not just the hard-coded amber).
+  // Wallpaper Engine runs from file://, so it cannot read EFMD's localStorage;
+  // /api/theme/active is the public bridge to the active theme tokens.
+  function applyActiveTheme(theme) {
+    var tokens = theme && theme.tokens ? theme.tokens : {};
+    var root = document.documentElement;
+    var signal = tokens['--ef-signal'] || THEME_DEFAULTS.signal;
+    var ink = parseCssColor(tokens['--ef-ink']) || parseCssColor(THEME_DEFAULTS.ink);
+    var pairs = [
+      ['--wp-paper', tokens['--ef-paper'] || THEME_DEFAULTS.paper],
+      ['--wp-panel', tokens['--ef-panel'] || THEME_DEFAULTS.panel],
+      ['--wp-ink', tokens['--ef-ink'] || THEME_DEFAULTS.ink],
+      ['--wp-ink-2', tokens['--ef-ink-2'] || THEME_DEFAULTS.ink2],
+      ['--wp-rule', tokens['--ef-rule'] || THEME_DEFAULTS.rule],
+      ['--wp-chip', tokens['--ef-chip'] || THEME_DEFAULTS.chip],
+      ['--wp-signal', signal],
+      ['--wp-on-signal', tokens['--ef-on-signal'] || THEME_DEFAULTS.onSignal],
+      ['--wp-tri-a', tokens['--ef-tri-a'] || THEME_DEFAULTS.triA],
+      ['--wp-tri-b', tokens['--ef-tri-b'] || signal],
+      ['--wp-tri-c', tokens['--ef-tri-c'] || THEME_DEFAULTS.triC]
+    ];
+    pairs.forEach(function (pair) { root.style.setProperty(pair[0], pair[1]); });
+    root.style.setProperty('--wp-ink-rgb', ink.join(', '));
+    root.setAttribute('data-wp-mode', theme && theme.mode === 'dark' ? 'dark' : 'light');
+    state.inkRgb = ink;
+    state.themeAccentRgb = parseCssColor(signal) || DEFAULT_THEME_ACCENT.slice();
+    state.themeId = theme && theme.id ? theme.id : null;
+    updateAccent();
+  }
+
+  function loadActiveTheme() {
+    var seq = ++state.themeSeq;
+    return api('/api/theme/active', 7000).then(function (data) {
+      if (seq !== state.themeSeq) return;
+      applyActiveTheme(data && data.active ? data.active : null);
+    }).catch(function () {
+      if (seq !== state.themeSeq) return;
+      applyActiveTheme(null);
+    }).then(function () {
+      if (seq === state.themeSeq) state.themeLoaded = true;
+    });
   }
 
   function applyProps(raw, initial) {
@@ -241,8 +316,6 @@
 
     var root = document.documentElement;
     root.style.setProperty('--lyric-scale', String(merged.lyricsize / 100));
-    root.style.setProperty('--bg-blur', merged.blur + 'px');
-    root.style.setProperty('--bg-dim', String(merged.dim / 100));
 
     audio.volume = clamp(merged.volume / 100, 0, 1);
     els.vizMode.textContent = merged.vizstyle === 'wave' ? 'WAVE' : 'BARS';
@@ -270,6 +343,7 @@
         }
         connectEnsembleSync();
       }
+      if (serverChanged) loadActiveTheme();
       if (libraryChanged) scheduleReload();
     }
   }
@@ -868,7 +942,7 @@
     setBackdropArt('');
     els.coverImg.classList.remove('is-ready');
     els.coverImg.removeAttribute('src');
-    document.title = 'EFMD 声景档案 · Acoustic Archive';
+    document.title = 'EFMD 声景档案 · LOCAL ARCHIVE';
   }
 
   function updateTrackUI(track) {
@@ -880,13 +954,13 @@
     els.trackAlbum.textContent = album;
     els.factArtist.textContent = artist;
     els.factAlbum.textContent = album;
-    els.factFormat.textContent = ext + (track.year ? ' · ' + track.year : '');
+    els.factFormat.textContent = ext + (track.year ? ' / ' + track.year : '');
     els.eyebrowFolder.textContent = track.collectionName || 'EFMD LIBRARY';
     els.eyebrowIndex.textContent = 'TRACK ' + pad2(state.index + 1) + ' / ' + pad2(state.playlist.length);
     els.coverBadgeIndex.textContent = pad2(state.index + 1) + ' / ' + pad2(state.playlist.length);
-    els.queueInfo.textContent = (track.collectionName || '媒体库') + ' · ' + state.playlist.length + ' 首';
-    els.qualityInfo.textContent = ext + (track.year ? ' · ' + track.year : '') + (track.fileName ? ' · ' + track.fileName.replace(/\.[^.]+$/, '') : '');
-    els.footerState.textContent = normalizeServer().replace(/^https?:\/\//i, '') + ' · ' + state.playlist.length + ' TRACKS · ' + (state.index + 1) + '/' + state.playlist.length;
+    els.queueInfo.textContent = (track.collectionName || '媒体库') + ' / ' + state.playlist.length + ' 首';
+    els.qualityInfo.textContent = ext + (track.year ? ' / ' + track.year : '') + (track.fileName ? ' / ' + track.fileName.replace(/\.[^.]+$/, '') : '');
+    els.footerState.textContent = normalizeServer().replace(/^https?:\/\//i, '') + ' / ' + state.playlist.length + ' TRACKS / ' + (state.index + 1) + '/' + state.playlist.length;
     els.timeDur.textContent = fmtDuration(track.duration);
     state.lastTimeText = '';
     state.lastDurText = fmtDuration(track.duration);
@@ -928,6 +1002,7 @@
   // Cover art + accent extraction
   // ---------------------------------------------------------------------------
   function setBackdropArt(url) {
+    if (!els.bgA || !els.bgB) return;
     var current = state.bgActive === 'A' ? els.bgA : els.bgB;
     var other = state.bgActive === 'A' ? els.bgB : els.bgA;
     if (!url) {
@@ -1083,8 +1158,19 @@
 
   function updateAccent() {
     var rgb = null;
-    if (state.props.tintfromcover && state.coverAccent) rgb = state.coverAccent;
-    if (!rgb) rgb = parseColorProp(state.props.accent);
+    var source = 'theme';
+    if (state.props.tintfromcover && state.coverAccent) {
+      rgb = state.coverAccent;
+      source = 'cover';
+    } else if (state.props.followtheme && state.themeAccentRgb) {
+      rgb = state.themeAccentRgb;
+    }
+    if (!rgb) {
+      rgb = parseColorProp(state.props.accent);
+      source = 'manual';
+    }
+    state.accentRgb = rgb.slice();
+    state.accentSource = source;
     document.documentElement.style.setProperty('--accent-rgb', rgb[0] + ', ' + rgb[1] + ', ' + rgb[2]);
   }
 
@@ -1406,7 +1492,7 @@
     var ctx = dust.ctx;
     ctx.clearRect(0, 0, dust.w, dust.h);
     if (!state.props.particles) return;
-    var rgb = (state.props.tintfromcover && state.coverAccent) ? state.coverAccent : parseColorProp(state.props.accent);
+    var rgb = state.accentRgb || DEFAULT_THEME_ACCENT;
     var base = 'rgba(243,239,228,';
     var accent = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',';
     for (var i = 0; i < dust.particles.length; i++) {
@@ -1523,35 +1609,34 @@
       else viz.peaks[i] = Math.max(0, viz.peaks[i] - dt * 0.22);
     }
 
-    var rgb = (state.props.tintfromcover && state.coverAccent) ? state.coverAccent : parseColorProp(state.props.accent);
+    var rgb = state.accentRgb || DEFAULT_THEME_ACCENT;
     var accent = rgb[0] + ',' + rgb[1] + ',' + rgb[2];
+    var ink = (state.inkRgb || [22, 22, 22]).join(',');
 
     if (state.props.vizstyle === 'wave') {
       drawWaveViz(ctx, w, h, accent, now);
       return;
     }
 
-    var gap = Math.max(2, w * 0.0055);
+    var gap = Math.max(2, w * 0.006);
     var barW = Math.max(2, (w - gap * (BAR_COUNT - 1)) / BAR_COUNT);
-    var grad = ctx.createLinearGradient(0, h, 0, 0);
-    grad.addColorStop(0, 'rgba(' + accent + ',0.32)');
-    grad.addColorStop(0.55, 'rgba(' + accent + ',0.95)');
-    grad.addColorStop(1, 'rgba(255,255,255,0.92)');
-    ctx.fillStyle = grad;
     var baseline = h - 1;
+    // Flat accent blocks, no glow/gradient: the spectrum belongs to the same
+    // paper-and-ink visual grammar as the rest of EFMD.
+    ctx.fillStyle = 'rgba(' + accent + ',0.92)';
     for (var b = 0; b < BAR_COUNT; b++) {
       var value = viz.values[b];
       var barH = Math.max(2, value * (h - 5));
       var x = b * (barW + gap);
-      drawRoundedBar(ctx, x, baseline - barH, barW, barH, Math.min(barW * 0.5, 3));
+      ctx.fillRect(x, baseline - barH, barW, barH);
     }
-    ctx.fillStyle = 'rgba(' + accent + ',0.9)';
+    ctx.fillStyle = 'rgba(' + ink + ',0.72)';
     for (var p = 0; p < BAR_COUNT; p++) {
       var peakH = Math.max(2, viz.peaks[p] * (h - 5));
       var px = p * (barW + gap);
-      ctx.fillRect(px, baseline - peakH - 4, barW, 1.5);
+      ctx.fillRect(px, baseline - peakH - 3, barW, 1.5);
     }
-    ctx.fillStyle = 'rgba(243,239,228,0.12)';
+    ctx.fillStyle = 'rgba(' + ink + ',0.22)';
     ctx.fillRect(0, h - 1, w, 1);
   }
 
@@ -1589,13 +1674,13 @@
     }
 
     var maxAmp = Math.max(6, (h * 0.44));
+    var ink = (state.inkRgb || [22, 22, 22]).join(',');
     ctx.save();
     ctx.lineWidth = 2;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
+    ctx.lineJoin = 'miter';
+    ctx.lineCap = 'butt';
     ctx.strokeStyle = 'rgba(' + accent + ',0.96)';
-    ctx.shadowColor = 'rgba(' + accent + ',0.75)';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 0;
 
     function trace(offset) {
       ctx.beginPath();
@@ -1617,21 +1702,17 @@
     trace(1);
     ctx.stroke();
 
-    // soft fill under the waveform
+    // Flat fill under the waveform.
     ctx.shadowBlur = 0;
     trace(1);
     ctx.lineTo(w, mid);
     ctx.lineTo(0, mid);
     ctx.closePath();
-    var fill = ctx.createLinearGradient(0, mid - maxAmp, 0, mid + maxAmp);
-    fill.addColorStop(0, 'rgba(' + accent + ',0.16)');
-    fill.addColorStop(0.5, 'rgba(' + accent + ',0.04)');
-    fill.addColorStop(1, 'rgba(' + accent + ',0.16)');
-    ctx.fillStyle = fill;
+    ctx.fillStyle = 'rgba(' + accent + ',0.1)';
     ctx.fill();
     ctx.restore();
 
-    ctx.fillStyle = 'rgba(243,239,228,0.1)';
+    ctx.fillStyle = 'rgba(' + ink + ',0.22)';
     ctx.fillRect(0, mid - 0.5, w, 1);
   }
 
@@ -1762,6 +1843,8 @@
     } catch (e) {}
 
     requestAnimationFrame(frame);
+    loadActiveTheme();
+    setInterval(loadActiveTheme, 30000);
     // Wallpaper Engine delivers user properties right after load; wait a tick
     // so a custom server URL is applied before the first fetch.
     setTimeout(startPlaylist, 160);
@@ -1787,6 +1870,12 @@
           lyricLines: state.lyrics.length,
           vizSource: viz.source,
           accent: document.documentElement.style.getPropertyValue('--accent-rgb').trim(),
+          accentSource: state.accentSource,
+          themeId: state.themeId,
+          themeLoaded: state.themeLoaded,
+          themeAccent: state.themeAccentRgb.join(', '),
+          paper: getComputedStyle(document.documentElement).getPropertyValue('--wp-paper').trim(),
+          ink: getComputedStyle(document.documentElement).getPropertyValue('--wp-ink').trim(),
           props: Object.assign({}, state.props)
         };
       },

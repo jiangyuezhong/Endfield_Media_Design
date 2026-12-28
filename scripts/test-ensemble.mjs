@@ -67,6 +67,7 @@ async function main() {
     await pageA.goto(SERVER + '/ensemble', { waitUntil: 'networkidle' });
     await pageB.goto(SERVER + '/ensemble', { waitUntil: 'networkidle' });
     await pageA.waitForTimeout(400);
+    assert(await pageA.evaluate(() => !document.querySelector('#ensViz, .ens-spectrum')), 'web Ensemble must not render a spectrum');
 
     // EFMD's accent picker must drive Ensemble (and survive artwork loading).
     await pageA.evaluate(() => {

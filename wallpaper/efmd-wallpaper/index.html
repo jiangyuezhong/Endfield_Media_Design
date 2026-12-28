@@ -3,8 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="dark" />
-  <title>EFMD 声景档案 · Acoustic Archive</title>
+  <title>EFMD 声景档案 · LOCAL ARCHIVE</title>
   <link rel="stylesheet" href="style.css" />
   <script>
     // Wallpaper Engine sends user/general properties right after the page loads.
@@ -32,32 +31,29 @@
 </head>
 <body>
   <div class="wallpaper" id="wallpaper" data-state="loading">
-    <div class="backdrop" aria-hidden="true">
-      <div class="backdrop__art" id="bgA"></div>
-      <div class="backdrop__art" id="bgB"></div>
-      <div class="backdrop__scrim"></div>
-      <div class="backdrop__tint"></div>
-      <div class="backdrop__glow"></div>
-      <div class="backdrop__grid"></div>
-      <div class="backdrop__vignette"></div>
-      <div class="backdrop__grain"></div>
+    <div class="tri-strip" aria-hidden="true"><i></i><i></i><i></i></div>
+
+    <div class="paper" aria-hidden="true">
+      <div class="paper__contour paper__contour--a"></div>
+      <div class="paper__contour paper__contour--b"></div>
+      <div class="paper__rail"></div>
     </div>
 
-    <canvas class="dust" id="dust" aria-hidden="true"></canvas>
+    <!-- Kept for compatibility with older Wallpaper Engine preset state. -->
+    <div class="backdrop" aria-hidden="true"><div class="backdrop__art" id="bgA"></div><div class="backdrop__art" id="bgB"></div></div>
 
     <header class="topbar">
       <div class="brand">
-        <img class="brand__mark" src="assets/icons/efmd-512.png" alt="" />
+        <span class="brand__seal" aria-hidden="true">E</span>
         <div class="brand__text">
           <strong>EFMD</strong>
-          <span>ACOUSTIC ARCHIVE / 声景档案</span>
+          <span>LOCAL ARCHIVE / 声景档案</span>
         </div>
       </div>
       <div class="topbar__meta">
-        <div class="signal" id="signal" data-state="linking">
-          <i></i><span id="signalText">LINKING</span>
-        </div>
+        <div class="signal" id="signal" data-state="linking"><i></i><span id="signalText">LINKING</span></div>
         <div class="clock" id="clockBox">
+          <span class="clock__label">// LOCAL TIME</span>
           <div class="clock__time" id="clockTime">--:--</div>
           <div class="clock__date" id="clockDate">EFMD ARCHIVE</div>
         </div>
@@ -67,14 +63,13 @@
     <main class="stage">
       <section class="cover-col">
         <div class="cover-shell">
-          <div class="cover-glow" aria-hidden="true"></div>
+          <div class="cover-hatch" aria-hidden="true"></div>
           <figure class="cover" id="coverCard">
             <div class="cover__fallback" id="coverFallback">
-              <img src="assets/icons/efmd-512.png" alt="" />
-              <span>EFMD ARCHIVE</span>
+              <span class="cover__fallback-mark">EFMD</span>
+              <span>NO COVER / 暂无封面</span>
             </div>
             <img class="cover__img" id="coverImg" alt="" crossorigin="anonymous" />
-            <div class="cover__sheen" aria-hidden="true"></div>
           </figure>
           <div class="cover-badge">
             <i></i><span>NOW PLAYING</span><b id="coverBadgeIndex">— / —</b>
@@ -98,7 +93,8 @@
 
       <section class="content-col">
         <div class="track-head">
-          <p class="eyebrow">
+          <p class="eyebrow track-eyebrow">
+            <span class="eyebrow__slash">//</span>
             <span id="eyebrowFolder">EFMD LIBRARY</span>
             <span class="eyebrow__sep">/</span>
             <span id="eyebrowIndex">TRACK —</span>
@@ -149,7 +145,7 @@
     </main>
 
     <footer class="footer">
-      <span>EFMD · LOCAL ARCHIVE</span>
+      <span>// EFMD / LOCAL ARCHIVE</span>
       <span id="footerState">INITIALIZING</span>
     </footer>
 

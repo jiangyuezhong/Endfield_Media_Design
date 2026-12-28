@@ -66,6 +66,8 @@ if (exists(nodeLicense)) cp(nodeLicense, path.join(BUILD, 'runtime', 'LICENSE-no
 const source = path.join(DATA, 'source');
 fs.mkdirSync(source, { recursive: true });
 for (const name of ['server', 'scripts', 'docs', 'extensions', 'plugins', 'installer', 'android-server']) cp(path.join(ROOT, name), path.join(source, name), (src) => !/[\\/](build|assets)([\\/]|$)/.test(src) && !src.endsWith('.so') && !/[\\/]project[\\/](public|RhineLab)([\\/]|$)/.test(src));
+// Wallpaper source includes its own fonts, icons and contour SVGs; keep assets here.
+cp(path.join(ROOT, 'wallpaper'), path.join(source, 'wallpaper'), () => true);
 cp(path.join(ROOT, 'public'), path.join(source, 'public'), notSampleThemes);
 cp(path.join(ROOT, 'android'), path.join(source, 'android'), (src) => !/[\\/]build([\\/]|$)/.test(src) && !src.endsWith('debug.keystore'));
 for (const name of ['README.md', 'package.json', 'package-lock.json', 'config.example.json', '.gitignore', '一键启动.cmd', '启动服务.cmd', '开放防火墙端口.cmd']) {

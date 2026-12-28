@@ -21,7 +21,7 @@
 
 - 当前曲目：封面档案卡、模糊动态背景、EFMD 当前强调色、标题 / 作者 / 专辑 / 格式、LRC 同步歌词（当前行高亮居中、前后行渐隐）。
 - 播放控制：播放/暂停、下一首（从队列取歌；队列为空则重播当前曲目）、可拖动进度条（手机可触摸拖动、键盘 ←/→ 10 秒步进）；空格键播放/暂停，Esc 关闭搜索面板。
-- 实时频谱（Web Audio 512 FFT 柱条 + 峰值帽，跟随 EFMD 当前强调色）；待机/暂停为缓慢呼吸的低幅柱条。
+- 合奏页不带频谱；实时的柱条 / 波形频谱只保留在 EFMD Wallpaper 中。
 - 合奏状态指示：`LIVE`（共享播放中）/ `STANDBY`（连接正常、等待点歌）/ `OFFLINE`（服务断开，自动重连）。
 - 页面打开时若主播放器仍在播本地音乐，会自动暂停主 `<audio>`，避免两路声音叠在一起；离开 `/ensemble` 后主播放器恢复可见。
 
@@ -90,9 +90,9 @@
 ## 网页端实现
 
 - 路由：`public/app.js` 中 `NAV_META.ensemble`、`DEFAULT_NAV_ENTRIES`、`setNav()`、`route()` 新增 `/ensemble`；`route()` 离开时调用 `unmountEnsemble()`；安卓返回键（`window.EFMD_back`）在合奏页会返回资料库。
-- 页面模块：`public/ensemble.js`（挂载到 `document.body` 的 `.ensemble-root` 全屏层，`body.ensemble-mode` 禁止底层滚动）。内部维护独立 `Audio` + `AudioContext`/`AnalyserNode`、EFMD 配色、LRC 解析、歌词居中、粒子与频谱 Canvas、进度拖动与 SSE 重连（SSE 断开时每 2s 轮询兜底，15s 全量校准一次）。
+- 页面模块：`public/ensemble.js`（挂载到 `document.body` 的 `.ensemble-root` 全屏层，`body.ensemble-mode` 禁止底层滚动）。内部维护独立 `Audio`、EFMD 配色、LRC 解析、歌词居中、粒子 Canvas、进度拖动与 SSE 重连（SSE 断开时每 2s 轮询兜底，15s 全量校准一次）。
 - 样式：`public/ensemble.css`（全部作用域限定在 `.ensemble-root` / `ens-*` 前缀，不污染站点主题；暗色暖调 + 强调色跟随 EFMD）。
-- 配色：合奏页的按钮、进度条、频谱、粒子与光晕统一读取 EFMD 的当前强调色 `--ef-signal`（「其他 → 外观 → 配色」里的预设 / 自定义颜色 / 系统莫奈取色都会生效），不再从封面取色；切换配色会通过 `efmd-accent-change` 事件即时更新，切歌和加载封面不会把它改回琥珀色。
+- 配色：合奏页的按钮、进度条、粒子与光晕统一读取 EFMD 的当前强调色 `--ef-signal`（「其他 → 外观 → 配色」里的预设 / 自定义颜色 / 系统莫奈取色都会生效），不再从封面取色；切换配色会通过 `efmd-accent-change` 事件即时更新，切歌和加载封面不会把它改回琥珀色。
 - 高斯模糊：封面加载时在 160px 低分辨率 Canvas 上预模糊并输出小 JPEG，背景层不再使用全屏 CSS `filter: blur()`；移动端同时关闭背景漂移动画与 `backdrop-filter`，避免 Android WebView 因全屏模糊重栅格化而产生周期性闪屏/封面短暂消失。
 - 调试：`window.EFMD_ENSEMBLE.state` 返回当前连接 / 曲目 / 播放 / 目标进度 / 队列 / 歌词位置 / 强调色等，`window.EFMD_ENSEMBLE.refresh()` 主动拉取快照。
 - 无人值守稳定性：自动播放被浏览器拦截时显示「点击开始播放」遮罩，任意点击恢复；`loadedmetadata` 后按目标进度 seek 再播放；播放失败/加载失败会重试当前共享曲目而不会擅自从自己的播放列表切歌。

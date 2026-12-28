@@ -18,7 +18,7 @@ import { EnsembleStore, EnsembleError } from './ensemble.js';
 
 const HERE = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.EFMD_ROOT ? path.resolve(process.env.EFMD_ROOT) : path.resolve(HERE, '..');
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 
 function readConfig() {
   let file = {};
@@ -116,6 +116,13 @@ app.get('/api/theme/boot.js', (req, res) => {
   res.send(themeStore.bootJs());
 });
 app.get('/api/theme/active', (req, res) => {
+  // Registered before the global CORS middleware: public, read-only theme
+  // palette for file:// wallpapers.  Mirror the same origin allowlist here.
+  const corsOrigin = allowedCorsOrigin(req);
+  if (corsOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.json({ ok: true, active: themeStore.activeTheme() });
 });

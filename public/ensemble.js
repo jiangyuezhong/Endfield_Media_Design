@@ -8,7 +8,6 @@ const SVG_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l1
 const SVG_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>';
 const SVG_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l10-7z"/><path d="M17 5h2v14h-2z"/></svg>';
 const SVG_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.7 5.3 12 10.6l5.3-5.3 1.4 1.4L13.4 12l5.3 5.3-1.4 1.4L12 13.4l-5.3 5.3-1.4-1.4L10.6 12 5.3 6.7z"/></svg>';
-const BAR_COUNT = 48;
 
 let current = null;
 
@@ -194,10 +193,6 @@ function template() {
             <div class="ens-progress__sub"><span id="ensQueueInfo">合奏待机</span><span id="ensQualityInfo">—</span></div>
           </div>
         </div>
-        <div class="ens-spectrum">
-          <div class="ens-spectrum__head"><span class="ens-eyebrow">SPECTRUM / 频谱</span><span class="ens-spectrum__mode">BARS</span></div>
-          <canvas class="ens-spectrum__canvas" id="ensViz"></canvas>
-        </div>
       </div>
     </section>
   </main>
@@ -310,19 +305,9 @@ export async function mountEnsemble(container) {
     dragFraction: 0,
     lastDriftCheck: 0,
     lastFrame: performance.now(),
-    liteMotion: typeof window.matchMedia === 'function'
-      ? window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
-      : false,
-    lastVizPaint: 0,
-    vizValues: new Float32Array(BAR_COUNT),
-    vizTarget: new Float32Array(BAR_COUNT),
-    vizPeaks: new Float32Array(BAR_COUNT),
     dustParticles: [],
     dustLast: 0,
     dustCtx: null,
-    vizCtx: null,
-    vizW: 0,
-    vizH: 0,
     lastTimeText: '',
     lastDurText: '',
     overlayKind: null,
@@ -343,7 +328,7 @@ export async function mountEnsemble(container) {
     'ensFactArtist', 'ensFactAlbum', 'ensFactFormat', 'ensEyebrowFolder', 'ensEyebrowIndex',
     'ensTitle', 'ensArtist', 'ensAlbum', 'ensLyricsState', 'ensLyricsViewport', 'ensLyricsTrack',
     'ensLyricsEmpty', 'ensPlayBtn', 'ensPlayIcon', 'ensNextBtn', 'ensTimeCur', 'ensTimeDur',
-    'ensRail', 'ensFill', 'ensThumb', 'ensQueueInfo', 'ensQualityInfo', 'ensViz',
+    'ensRail', 'ensFill', 'ensThumb', 'ensQueueInfo', 'ensQualityInfo',
     'ensFooterState', 'ensSearchPanel', 'ensPanelBackdrop', 'ensSearchClose', 'ensSearchInput',
     'ensSearchCount', 'ensQueueBox', 'ensQueueHeadCount', 'ensQueueList', 'ensQueueCount',
     'ensClearBtn', 'ensResults', 'ensOverlay', 'ensOverlayEyebrow', 'ensOverlayTitle',
@@ -763,106 +748,6 @@ export async function mountEnsemble(container) {
     }
   }
 
-  // --------------------------------------------------------- visuals: spectrum
-  function setupViz() {
-    ctx.vizCtx = el.ensViz.getContext('2d');
-    resizeViz();
-  }
-  function resizeViz() {
-    if (!ctx.vizCtx) return;
-    const rect = el.ensViz.getBoundingClientRect();
-    ctx.vizW = Math.max(1, rect.width);
-    ctx.vizH = Math.max(1, rect.height);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    el.ensViz.width = Math.max(1, Math.round(ctx.vizW * dpr));
-    el.ensViz.height = Math.max(1, Math.round(ctx.vizH * dpr));
-    ctx.vizCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function computeSpectrum(now) {
-    let used = false;
-    const target = ctx.vizTarget;
-    if (ctx.analyser && ctx.freqData && ctx.actx && ctx.actx.state === 'running' && !audio.paused) {
-      ctx.analyser.getByteFrequencyData(ctx.freqData);
-      let energy = 0;
-      for (let e = 0; e < ctx.freqData.length; e++) energy += ctx.freqData[e];
-      if (energy > 0) {
-        const maxBin = Math.floor(ctx.freqData.length * 0.72);
-        for (let i = 0; i < BAR_COUNT; i++) {
-          const t0 = i / BAR_COUNT, t1 = (i + 1) / BAR_COUNT;
-          const lo = Math.floor(Math.pow(t0, 1.62) * maxBin);
-          const hi = Math.max(lo + 1, Math.floor(Math.pow(t1, 1.62) * maxBin));
-          let sum = 0, n = 0;
-          for (let b = lo; b < hi && b < ctx.freqData.length; b++) { sum += ctx.freqData[b]; n++; }
-          const norm = (sum / Math.max(1, n)) / 255;
-          target[i] = clamp(Math.pow(norm, 0.82) * 1.1, 0, 1);
-        }
-        used = true;
-      }
-    }
-    if (!used) {
-      for (let m = 0; m < BAR_COUNT; m++) {
-        target[m] = 0.032 + 0.03 * (0.5 + 0.5 * Math.sin(now * 0.0013 + m * 0.42)) + 0.012 * Math.sin(now * 0.0007 + m * 0.19);
-      }
-    }
-  }
-  function drawRoundedBar(c, x, y, w, h, r) {
-    const radius = Math.min(r, w / 2, h / 2);
-    if (radius <= 0.4) { c.fillRect(x, y, w, h); return; }
-    c.beginPath();
-    c.moveTo(x + radius, y);
-    c.lineTo(x + w - radius, y);
-    c.quadraticCurveTo(x + w, y, x + w, y + radius);
-    c.lineTo(x + w, y + h);
-    c.lineTo(x, y + h);
-    c.lineTo(x, y + radius);
-    c.quadraticCurveTo(x, y, x + radius, y);
-    c.closePath();
-    c.fill();
-  }
-  function drawViz(now, dt) {
-    if (!ctx.vizCtx) return;
-    const c = ctx.vizCtx;
-    const w = ctx.vizW, h = ctx.vizH;
-    c.clearRect(0, 0, w, h);
-    if (el.ensSearchPanel && !el.ensSearchPanel.hidden) return;
-    computeSpectrum(now);
-    const smoothIn = 1 - Math.pow(0.0008, dt);
-    const smoothOut = 1 - Math.pow(0.05, dt);
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const t = ctx.vizTarget[i];
-      let v = ctx.vizValues[i];
-      v += (t - v) * (t > v ? Math.min(1, smoothIn * 2.2) : Math.min(1, smoothOut * 1.6));
-      ctx.vizValues[i] = v;
-      if (v > ctx.vizPeaks[i]) ctx.vizPeaks[i] = v;
-      else ctx.vizPeaks[i] = Math.max(0, ctx.vizPeaks[i] - dt * 0.22);
-    }
-    const rgb = ctx.accentRgb;
-    const accent = rgb[0] + ',' + rgb[1] + ',' + rgb[2];
-    const gap = Math.max(2, w * 0.0055);
-    const barW = Math.max(2, (w - gap * (BAR_COUNT - 1)) / BAR_COUNT);
-    const grad = c.createLinearGradient(0, h, 0, 0);
-    grad.addColorStop(0, 'rgba(' + accent + ',0.32)');
-    grad.addColorStop(0.55, 'rgba(' + accent + ',0.95)');
-    grad.addColorStop(1, 'rgba(255,255,255,0.92)');
-    c.fillStyle = grad;
-    const baseline = h - 1;
-    for (let b = 0; b < BAR_COUNT; b++) {
-      const barH = Math.max(2, ctx.vizValues[b] * (h - 5));
-      drawRoundedBar(c, b * (barW + gap), baseline - barH, barW, barH, Math.min(barW * 0.5, 3));
-    }
-    c.fillStyle = 'rgba(' + accent + ',0.9)';
-    for (let p = 0; p < BAR_COUNT; p++) {
-      const peakH = Math.max(2, ctx.vizPeaks[p] * (h - 5));
-      c.fillRect(p * (barW + gap), baseline - peakH - 4, barW, 1.5);
-    }
-    c.fillStyle = 'rgba(243,239,228,0.12)';
-    c.fillRect(0, h - 1, w, 1);
-    let bass = 0;
-    for (let k = 0; k < 6; k++) bass += ctx.vizValues[k];
-    bass = clamp((bass / 6) * 1.35, 0, 1);
-    if (!ctx.liteMotion) rootEl.style.setProperty('--bass', bass.toFixed(3));
-  }
-
   // ----------------------------------------------------------------- progress
   function setProgressVisual(fraction, curMs, durMs) {
     const f = clamp(fraction, 0, 1);
@@ -1017,7 +902,6 @@ export async function mountEnsemble(container) {
     loadLyrics(track, token);
     requestAnimationFrame(() => {
       if (!ctx.alive || token !== ctx.trackToken) return;
-      resizeViz();
       updateProgressDom();
       if (ctx.lyrics.length) centerLyricsInstant();
     });
@@ -1552,7 +1436,6 @@ export async function mountEnsemble(container) {
     ctx.onResize = () => {
       if (!ctx.alive) return;
       resizeDust();
-      resizeViz();
       updateProgressDom();
       if (ctx.lyrics.length) centerLyricsInstant();
     };
@@ -1572,7 +1455,6 @@ export async function mountEnsemble(container) {
       syncAudioToState(false);
     }
     drawDust(now, dt);
-    drawViz(now, dt);
   }
 
   // --------------------------------------------------------------------- init
@@ -1582,7 +1464,6 @@ export async function mountEnsemble(container) {
   };
   window.addEventListener('efmd-accent-change', ctx.onEfmdAccentChange);
   setupDust();
-  setupViz();
   wireSearch();
   wireProgress();
   wireAudio();

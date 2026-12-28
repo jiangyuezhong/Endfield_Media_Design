@@ -1,6 +1,15 @@
-# EFMD v1.2.1
+# EFMD v1.3.0
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
+
+## v1.3.0 更新
+
+- **EFMD Wallpaper 按 EFMD 设计语言重做**：采用纸墨配色、单一强调色、宽体 Saira 英文眉标 / 粗体 MiSans 中文、真实编号与曲目计数、细线分区、直角画框 + 硬斜线阴影、等高线背景与三色起始条；移除旧的模糊封面背景、发光、渐变光晕与微尘粒子。保留 Wallpaper 内实时频谱，重做为平面强调色柱条 / 波形与墨色峰值帽。
+- **Wallpaper 接入 EFMD 主题配色**：通过公开只读 `GET /api/theme/active` 读取当前主题 tokens（纸 / 板 / 墨 / 次墨 / 细线 / 强调色 / 三色条），启动、切换服务地址和每 30 秒刷新；有一个可见的「无封面时跟随 EFMD 当前主题色」(`followtheme`) 属性。当前 `rate-ui` 主题的蓝色纸墨与强调色已实测生效；无活动主题时回退 EFMD 暖纸 + 琥珀。
+- **强调色优先级**：有可用的彩色封面 → 取封面强调色；无封面 / 灰白封面 / 关闭 `tintfromcover` → 取 EFMD 当前主题的 `--ef-signal`；服务或主题不可达 → 离线备用 `accent`。`/api/theme/active` 已对 `file://` 壁纸开放 CORS GET；此前因注册在 CORS 中间之前而无法跨源读取的问题已修复。
+- **网页端合奏移除频谱**：删除 `#ensViz`/频谱 Canvas、绘制与频谱状态字段，底栏改为全宽播放/进度；Wallpaper 保留频谱。合奏回归测试新增「不渲染频谱」断言；`make-wallpaper-preview.mjs` 新增主题 ID / 主题色、封面优先、真实无封面曲目回退主题色的断言。
+- 新增截图：`docs/screens/wallpaper-nocover.png`、`docs/screens/wallpaper-default-theme.png`；更新 `preview.jpg`、`wallpaper-preview.png`、`wallpaper-lyrics.png` 与文档 `docs/WALLPAPER.md`。
+- **版本**：`1.2.1 → 1.3.0`；Archive / Server / Gecko versionCode `5 / 4 / 5`，Windows Setup ProductVersion `1.3.0`。
 
 ## v1.2.1 修复
 

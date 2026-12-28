@@ -12,8 +12,8 @@
 - **图片自适应**：网格用图片自身比例排布，窗口变宽变窄会重新分配列数；查看器 `object-fit: contain`，只缩放不拉伸。
 - **音乐播放**：播放/暂停、上一首/下一首、进度、音量、Media Session（锁屏信息）、整文件夹连播；手机播放器右上角可关闭，也可以下滑收起，安卓返回键会先收起播放器。两个安卓 APK 已接入原生 `PlaybackService`：锁屏/通知栏/蓝牙耳机显示歌曲信息并可控制播放、上一首/下一首、拖动进度；播放中持有 `PARTIAL_WAKE_LOCK` + `WifiLock` 提升息屏与后台播放存活率，详见 [`docs/ANDROID-KEEPALIVE.md`](docs/ANDROID-KEEPALIVE.md)。
 - **歌词、封面、作者**：同目录同名 `.lrc` 自动读取并逐行同步；封面读取内嵌图片或文件夹封面；作者、专辑、年份来自音乐标签。
-- **Wallpaper Engine 网页壁纸**：[`wallpaper/efmd-wallpaper/`](wallpaper/efmd-wallpaper/) 可直接导入 Wallpaper Engine，从 EFMD 拉取音频 / 歌词 / 封面，在桌面自动播放并显示同步歌词、封面取色背景与 Web Audio 频谱；并自动跟随网页「合奏」房间的共享曲目与进度。
-- **合奏 / Ensemble**：导航「其他 → 合奏」打开 Wallpaper 风格全屏播放器，所有进入该页面的浏览器与运行中的 EFMD Wallpaper 共用服务端共享播放状态：网页端搜索点歌 / 立即播放 / 加入队列 / 播放暂停 / 拖动进度，所有设备同步播放同一首歌（实测音频时间差 0.02–0.10s）；强调色接入 EFMD 当前配色（预设 / 自定义 / 莫奈取色）。
+- **Wallpaper Engine 网页壁纸**：[`wallpaper/efmd-wallpaper/`](wallpaper/efmd-wallpaper/) 可直接导入 Wallpaper Engine，从 EFMD 拉取音频 / 歌词 / 封面，采用纸墨工业排版；接入 EFMD 当前主题配色（有封面取封面色，无封面回退主题色），在桌面自动播放并显示同步歌词、播放进度与实时频谱；并自动跟随网页「合奏」房间的共享曲目与进度。
+- **合奏 / Ensemble**：导航「其他 → 合奏」打开 Wallpaper 风格全屏播放器，所有进入该页面的浏览器与运行中的 EFMD Wallpaper 共用服务端共享播放状态：网页端搜索点歌 / 立即播放 / 加入队列 / 播放暂停 / 拖动进度，所有设备同步播放同一首歌（实测音频时间差 0.02–0.10s）；强调色接入 EFMD 当前配色（预设 / 自定义 / 莫奈取色），合奏页不显示频谱，频谱只保留在 Wallpaper。
 - **Android APK**：主动向局域网广播 `EFMD_DISCOVER_V1`，自动找到当前 IP/端口；也可手动输入 `https://域名` 或 URL；记住最近服务器。
 - **HTTPS / URL / 内网穿透**：服务端可选 TLS 或放在 Caddy/Nginx 后；客户端支持 https 域名；HTTP/HTTPS 连接和证书异常都会警告。
 - **登录、角色权限、限速、本机配置**：viewer/editor/admin 三角色；默认关闭登录；`127.0.0.1:8788` 本机配置服务。
@@ -224,7 +224,7 @@ node server/index.js --library "D:\照片和音乐" --port 8787
 
 ## Android APK
 
-**安装包：** [`dist/EFMD-Archive.apk`](dist/EFMD-Archive.apk)（v1.2.1）
+**安装包：** [`dist/EFMD-Archive.apk`](dist/EFMD-Archive.apk)（v1.3.0）
 网页下载副本：`http://<电脑IP>:8787/download/EFMD-Archive.apk`
 
 - 最低 Android 6（API 23），目标 API 35。
@@ -311,7 +311,7 @@ npm run server-apk
 
 - **点歌系统（仅网页端）**：右上角「点歌 / SEARCH」打开搜索面板，搜索 EFMD 音乐库（歌曲名 / 作者 / 专辑 / 文件夹）；「立即播放」让所有设备立即切歌，「点歌」加入共享队列；支持查看与移除队列、底部「结束合奏」清空房间。
 - **同步播放**：当前曲目、播放/暂停、拖动进度、下一首、播放结束自动切队列都会广播给所有打开的 `/ensemble` 页面和 EFMD Wallpaper；各端按服务端 `positionMs + 本地时钟` 外推进度并在偏差 >1.25s 时自动 seek 校正。
-- **播放器样式**：沿用 Wallpaper 的封面档案卡、模糊动态背景、封面取色、进度条、粒子与 Web Audio 频谱 / LRC 居中高亮歌词，并补充播放/暂停、下一首、可拖动进度条；手机竖屏 / 横屏 / 平板均适配。
+- **播放器样式**：封面档案卡、模糊动态背景、进度条、粒子与 LRC 居中高亮歌词；网页端合奏页不带频谱，实时频谱只保留在 Wallpaper 中；手机竖屏 / 横屏 / 平板均适配。
 - **Wallpaper 联动**：网页合奏有活跃曲目时，EFMD Wallpaper 自动进入合奏模式同步播放同一首歌；清空合奏后恢复自己的播放列表；壁纸没有搜索/控制 UI。
 - 所有主题的「其他」分组都会自动补上「合奏」入口（主题仍可用 `visible:false` 显式隐藏）；`server/index.js` 增加 CORS 预检支持，便于 `file://` 壁纸 POST 状态。完整接口、实现与验证见 [`docs/ENSEMBLE.md`](docs/ENSEMBLE.md)；自动化验证：`node scripts/test-ensemble.mjs`。
 
@@ -322,9 +322,9 @@ npm run server-apk
 ![EFMD Wallpaper](docs/screens/wallpaper-preview.png)
 
 - 自动播放 EFMD 音乐（`/api/library` → `/api/collections/:id` → `/media/:id`），随机或按文件夹顺序循环；支持属性里指定文件夹（名称片段 / ID）。
-- 读取 `/api/lyrics/:id` 的 LRC 实时同步：当前行高亮、前后行渐隐、自动居中滚动；`/api/art/:id` 封面显示在档案卡并作为模糊动态背景，Canvas 从封面取色驱动强调色、进度条与频谱（灰白封面回退琥珀）。
+- 读取 `/api/lyrics/:id` 的 LRC 实时同步：当前行高亮、前后行渐隐、自动居中滚动；`/api/art/:id` 封面显示在直角画框里；Canvas 从封面取色驱动进度条、频谱与标记，有封面取封面色，无封面回退 EFMD 当前主题色。背景采用 EFMD 的纸墨、细线、等高线与三色条设计，不再使用模糊封面、发光或粒子。
 - 频谱可选**柱条 / 波形**：Web Audio `AnalyserNode` 直接读取壁纸播放的音频；若 Wallpaper Engine 提供系统音频数据（`wallpaperRegisterAudioListener`）则自动作为备用来源。
-- 右侧属性：服务地址、文件夹、随机播放、音量、时钟（24h / 秒）、歌词字号与开关、频谱样式与开关、进度条、封面取色、强调色、粒子、背景模糊与暗度；支持 `fps` 限制、语言与暂停。
+- 主题配色：从 `GET /api/theme/active` 读取当前 EFMD 主题 tokens 并映射纸色 / 墨色 / 强调色 / 三色条，启动、切换服务与每 30 秒刷新；主题色用于无封面回退，有封面时仍优先使用封面强调色。右侧属性保留服务地址、文件夹、随机播放、音量、时钟（24h / 秒）、歌词字号与开关、频谱样式与开关、进度条、封面取色、跟随主题、离线备用色；支持 `fps` 限制、语言与暂停。
 - 服务未启动 / 文件夹无音乐 / 自动播放被拦截时显示对应状态卡片；离线每 5 秒自动重连，点击卡片即可开始播放。
 - 详细安装、属性表、实现与边界见 [`docs/WALLPAPER.md`](docs/WALLPAPER.md)。预览生成与冒烟测试：`node scripts/make-wallpaper-preview.mjs`（需 EFMD 运行中，含 `demo` 与 `04 观测站电台` 示例媒体）。
 

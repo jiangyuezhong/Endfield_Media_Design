@@ -721,11 +721,11 @@ body.ensemble-mode {
   flex: none;
 }
 
-/* bottom row: transport + progress + spectrum */
+/* bottom row: transport + progress (spectrum lives in the Wallpaper project) */
 .ens-bottom-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.86fr);
-  gap: clamp(18px, 2.8vw, 52px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   align-items: end;
   padding-top: clamp(0.8rem, 1.4vh, 1.1rem);
   border-top: 1px solid rgba(243, 239, 228, 0.14);
@@ -857,29 +857,6 @@ body.ensemble-mode {
 .ens-progress__sub span {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.ens-spectrum {
-  min-width: 0;
-}
-
-.ens-spectrum__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-
-.ens-spectrum__mode {
-  font: 700 clamp(0.52rem, 0.6vw, 0.62rem) / 1 'Saira Variable', sans-serif;
-  letter-spacing: 0.2em;
-  color: rgb(var(--accent-rgb));
-}
-
-.ens-spectrum__canvas {
-  display: block;
-  width: 100%;
-  height: clamp(42px, 6.4vh, 64px);
 }
 
 .ens-footer {
@@ -1360,9 +1337,6 @@ body.ensemble-mode {
     gap: 10px;
     padding-top: 10px;
   }
-  .ens-spectrum__canvas {
-    height: 38px;
-  }
   .ens-footer {
     padding: 0 14px 10px;
     font-size: 0.5rem;
@@ -1418,9 +1392,6 @@ body.ensemble-mode {
   }
   .ens-title {
     font-size: clamp(1.9rem, min(3.9vw, 7vh), 3.4rem);
-  }
-  .ens-spectrum__canvas {
-    height: 40px;
   }
   .ens-footer {
     padding-bottom: 8px;
@@ -1504,19 +1475,13 @@ body.ensemble-mode {
     font-size: calc(clamp(0.8rem, 3.1vh, 1rem) * var(--lyric-scale));
   }
   .ens-bottom-row {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     padding-top: 8px;
   }
   .ens-icon-btn {
     width: 2rem;
     height: 2rem;
-  }
-  .ens-spectrum__head {
-    display: none;
-  }
-  .ens-spectrum__canvas {
-    height: 32px;
   }
   .ens-footer {
     padding: 0 18px 6px;

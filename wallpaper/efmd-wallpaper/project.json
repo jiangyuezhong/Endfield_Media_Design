@@ -1,6 +1,6 @@
 {
-  "title": "EFMD 声景档案 · Acoustic Archive",
-  "description": "EFMD 音乐壁纸：从 EFMD 媒体库读取音频、歌词与封面，同步显示当前歌词、播放进度与实时频谱。\n\n在右侧属性中填写 EFMD 服务地址（默认 http://127.0.0.1:8787），留空文件夹即可播放媒体库中全部音乐。",
+  "title": "EFMD 声景档案",
+  "description": "EFMD 音乐壁纸：从 EFMD 媒体库读取音频、歌词与封面，采用 EFMD 的纸墨工业排版，并跟随当前 EFMD 主题配色。有封面时取封面强调色，没有封面时回退到 EFMD 主题色。\n\n在右侧属性中填写 EFMD 服务地址（默认 http://127.0.0.1:8787），留空文件夹即可播放媒体库中全部音乐。",
   "type": "web",
   "file": "index.html",
   "preview": "preview.jpg",
@@ -98,33 +98,17 @@
         "type": "bool",
         "value": true
       },
-      "accent": {
+      "followtheme": {
         "order": 13,
-        "text": "强调色（封面取色关闭时生效）",
-        "type": "color",
-        "value": "1.0 0.70 0.12"
-      },
-      "particles": {
-        "order": 14,
-        "text": "显示微尘粒子",
+        "text": "无封面时跟随 EFMD 当前主题色",
         "type": "bool",
         "value": true
       },
-      "blur": {
-        "order": 15,
-        "text": "背景模糊强度",
-        "type": "slider",
-        "value": 30,
-        "min": 0,
-        "max": 60
-      },
-      "dim": {
-        "order": 16,
-        "text": "背景暗度 (%)",
-        "type": "slider",
-        "value": 58,
-        "min": 25,
-        "max": 85
+      "accent": {
+        "order": 14,
+        "text": "离线备用强调色（未连接 EFMD 时）",
+        "type": "color",
+        "value": "1.0 0.70 0.12"
       }
     }
   }

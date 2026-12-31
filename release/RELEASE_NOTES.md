@@ -2,6 +2,17 @@
 
 Local image + music archive for a home LAN, with Android client and optional embedded Node server.
 
+## 2026-12-31 跨年彩蛋（NEW YEAR PROTOCOL）
+
+- 新增纯前端跨年彩蛋 `public/newyear.js` + `public/newyear.css`（不改服务端、不改安卓原生代码）：12/20 – 12/31 页脚注入倒计时 chip（`距 2027 04:59:12`，超过 1 天显示 `N天 HH:MM:SS`），01/01 – 01/05 显示 `2027 新年快乐` 并点击直接重播庆祝，其余日期完全隐藏。`/ensemble` 合奏页是全屏层会盖住页脚，chip 会自动搬进 `.ens-footer` 并在离开后回到 `.site-foot`。
+- 全屏覆盖层（挂在 `body`，`z-index: 2147483600`，高于合奏页与播放器，按 `Esc` 或按钮关闭，锁定滚动）：倒计时视图含描边年份水印、`时 : 分 : 秒` 大数字（超 24 小时自动切 `天`）、目标时刻与剩余时间、最后 1 小时进度条、`预演跨年`（10 秒倒数后进入庆祝）与 `进入合奏`；庆祝视图含 `NEW YEAR PROTOCOL COMPLETE · 旧年已归档`、渐变琥珀年份、`新年快乐 / HAPPY NEW YEAR`、随机档案文案、`合奏跨年` / `继续浏览`。
+- 零点自动庆祝：覆盖层开着时在 12/31 → 01/01 跨越瞬间原地切换为庆祝（不自动关闭）；页面未打开时零点自动弹出并在 28 秒后收起；零点后 00:00–00:05 内首次打开页面同样弹出一次（`sessionStorage` 每会话一次）；休眠错过 5 分钟内仍会庆祝。
+- 烟花：原生 Canvas 2D 琥珀色系（环形 / 填充 / 垂柳 / 花形四种爆裂 + 火箭拖尾 + 白色闪光核），`destination-out` 逐帧拖尾，粒子上限按屏宽自适应（<700px 为 620，否则 1100）。`data-ef-effects="off"`（主题页「关闭主题特效」）或系统减少动态时跳过 Canvas 循环，改为 CSS 静态放射光。
+- 调试 / 开关：`?newyear=1` 打开倒计时、`?newyear=burst` 打开并立刻 10 秒预演、`?newyear=0` 完全禁用；`window.EFMD_NEWYEAR`（`state` / `open` / `close` / `preview` / `celebrate` / `setNow`）与 `efmd:newyear` 事件，便于主题与插件联动。
+- EFMD Wallpaper：时钟日期在 12/20 – 12/31 显示 `距 2027 · HH:MM:SS`、01/01 – 01/05 显示 `2027 新年快乐`；零点弹出纸墨风 `2027 / 新年快乐` 卡片 14 秒（旋转放射光），`?newyear=burst` 预览、`?newyear=0` 关闭；`app.js` / `style.css` 版本参数改为 `?v=1.4.1-ny` 避开壁纸缓存。
+- 验证：新增 `scripts/test-newyear.mjs`（模拟时钟跨零点、预演、零点后自动弹出与每会话一次、特效关闭、390×844 / 844×390 / 1024×768 视口、`/ensemble` chip 与层级、`?newyear=0`、Wallpaper 倒计时与卡片）全部通过；截图 `docs/screens/newyear-*.png`，说明见 [`NEWYEAR.md`](NEWYEAR.md)。
+- 版本号保持 `1.4.1`（本次无原生 / 打包变更；Server APK 内嵌网页资源已按需重建）。
+
 ## v1.4.1 修复
 
 - **Wallpaper 合奏同步恢复**：Wallpaper 的 `app.js` / `style.css` 引用加上版本参数（`?v=1.4.1`），避免 Wallpaper Engine 的 `file://` 页面缓存继续运行旧脚本（旧脚本没有合奏 SSE）；更新壁纸项目后重新加载一次即可。

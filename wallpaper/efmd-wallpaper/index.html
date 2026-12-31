@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>EFMD 声景档案 · LOCAL ARCHIVE</title>
-  <link rel="stylesheet" href="style.css?v=1.4.1" />
+  <link rel="stylesheet" href="style.css?v=1.4.1-ny" />
   <script>
     // Wallpaper Engine sends user/general properties right after the page loads.
     // Register the listener before any other script so nothing gets missed.
@@ -27,7 +27,7 @@
       }
     };
   </script>
-  <script src="app.js?v=1.4.1" defer></script>
+  <script src="app.js?v=1.4.1-ny" defer></script>
 </head>
 <body>
   <div class="wallpaper" id="wallpaper" data-state="loading">
@@ -155,6 +155,14 @@
         <h2 id="overlayTitle">等待 EFMD 服务</h2>
         <p id="overlayText">正在连接媒体库…</p>
         <button id="overlayBtn" type="button" hidden>点击开始</button>
+      </div>
+    </div>
+    <div class="ny-burst" id="nyBurst" hidden aria-hidden="true">
+      <div class="ny-burst__rays"></div>
+      <div class="ny-burst__card">
+        <p class="ny-burst__eyebrow">// NEW YEAR PROTOCOL · EFMD</p>
+        <div class="ny-burst__year" id="nyBurstYear">2027</div>
+        <div class="ny-burst__text"><strong>新年快乐</strong><span>HAPPY NEW YEAR</span></div>
       </div>
     </div>
     <div class="toast" id="toast" hidden></div>

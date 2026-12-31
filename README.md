@@ -14,6 +14,7 @@
 - **歌词、封面、作者**：同目录同名 `.lrc` 自动读取并逐行同步；封面读取内嵌图片或文件夹封面；作者、专辑、年份来自音乐标签。
 - **Wallpaper Engine 网页壁纸**：[`wallpaper/efmd-wallpaper/`](wallpaper/efmd-wallpaper/) 可直接导入 Wallpaper Engine，从 EFMD 拉取音频 / 歌词 / 封面，采用纸墨工业排版；接入 EFMD 当前主题配色（有封面取封面色，无封面回退主题色），在桌面自动播放并显示同步歌词、播放进度与实时频谱；并自动跟随网页「合奏」房间的共享曲目与进度。
 - **合奏 / Ensemble**：导航「其他 → 合奏」打开 Wallpaper 风格全屏播放器，所有进入该页面的浏览器与运行中的 EFMD Wallpaper 共用服务端共享播放状态：网页端搜索点歌 / 立即播放 / 加入队列 / 播放暂停 / 拖动进度，所有设备同步播放同一首歌（实测音频时间差 0.02–0.10s）；强调色接入 EFMD 当前配色（预设 / 自定义 / 莫奈取色），合奏页不显示频谱，频谱只保留在 Wallpaper。
+- **跨年彩蛋 / NEW YEAR PROTOCOL**：12/20 起页脚出现跨年倒计时 chip（`距 2027 04:59:12`），点击进入全屏倒计时并可「预演跨年」10 秒速览；12/31 → 01/01 零点自动弹出琥珀烟花庆祝层与 `2027 新年快乐`（`/ensemble` 合奏页同样触发，页脚 chip 在合奏页自动搬到合奏页脚），手机竖屏 / 横屏 / 平板均适配；关闭特效时改为静态放射光。`?newyear=1` / `?newyear=burst` 可预览，`?newyear=0` 关闭，见 [`docs/NEWYEAR.md`](docs/NEWYEAR.md)。
 - **Android APK**：主动向局域网广播 `EFMD_DISCOVER_V1`，自动找到当前 IP/端口；也可手动输入 `https://域名` 或 URL；记住最近服务器。
 - **HTTPS / URL / 内网穿透**：服务端可选 TLS 或放在 Caddy/Nginx 后；客户端支持 https 域名；HTTP/HTTPS 连接和证书异常都会警告。
 - **登录、角色权限、限速、本机配置**：viewer/editor/admin 三角色；默认关闭登录；`127.0.0.1:8788` 本机配置服务。
@@ -303,6 +304,20 @@ npm run server-apk
 
 安装提示：MIUI 可能拦截 `adb install`；把 APK 放到手机 `Download/` 后手动点安装即可。首次打开允许“所有文件访问权限”，并在 `/sdcard/EFMD/library` 放入媒体。Android 14 的 WebView 跑 v3 三维终端会比较重，默认先用列表页。
 
+## 跨年彩蛋（NEW YEAR PROTOCOL）
+
+12/20 – 12/31 页脚显示跨年倒计时 chip；12/31 → 01/01 零点自动弹出全屏庆祝（琥珀烟花 + 年份 + 新年快乐）；01/01 – 01/05 chip 变为「2027 新年快乐」，点击可重播庆祝。
+
+![跨年倒计时](docs/screens/newyear-01-countdown-desktop.png)
+
+- **页脚 chip**：`距 2027 04:59:12`，每秒刷新；`/ensemble` 合奏页为全屏层，chip 会自动搬进合奏页脚（`// EFMD / ENSEMBLE PLAYBACK` 与状态文字之间），离开后回到页脚。点击打开全屏倒计时；1 月 1–5 日点击直接播放庆祝。
+- **全屏倒计时**：`跨年协议 · 倒计时` 眉标、描边年份水印、大号 `时 : 分 : 秒` 数字（超过 24 小时自动显示 `天`）、目标时刻与剩余时间、最后 1 小时的进度条；`预演跨年` 立即跑 10 秒倒数进入庆祝（方便提前看效果），`进入合奏` 跳到 `/ensemble`。
+- **零点庆祝**：`NEW YEAR PROTOCOL COMPLETE · 旧年已归档` + 渐变琥珀年份 + `新年快乐 / HAPPY NEW YEAR` + 随机档案文案 + `合奏跨年` / `继续浏览`。页面在 00:00 前打开时自动弹出（28 秒后自动收起）；在零点后 00:00–00:05 内首次打开页面也会弹出一次（按 `sessionStorage` 每会话一次）。覆盖层在 `body` 层、`z-index` 高于合奏页与播放器，合奏页与所有设备同时可见。
+- **烟花**：纯 Canvas 2D（无外部库），EFMD 琥珀色系，环形 / 填充 / 垂柳 / 花形四种爆裂 + 火箭拖尾，粒子上限随屏幕宽度自适应；`data-ef-effects="off"`（主题页「关闭主题特效」）或系统减少动态时改为静态放射光、不启动 Canvas。
+- **调试 / 开关**：`?newyear=1` 打开倒计时、`?newyear=burst` 打开并立刻 10 秒预演、`?newyear=0` 完全禁用；控制台 `EFMD_NEWYEAR.state` / `.open()` / `.close()` / `.preview()` / `.celebrate(year)` / `.setNow(fn)`，事件 `efmd:newyear`。
+- **Wallpaper**：右上角时钟在 12/20 – 12/31 显示 `距 2027 · HH:MM:SS`，01/01 – 01/05 显示 `2027 新年快乐`，零点弹出纸墨风「2027 新年快乐」卡片 14 秒（`?newyear=burst` 预览、`?newyear=0` 关闭）。
+- 截图：`docs/screens/newyear-*.png`；实现细节、接口与边界见 [`docs/NEWYEAR.md`](docs/NEWYEAR.md)；自动化验证：`node scripts/test-newyear.mjs`。
+
 ## 合奏 / Ensemble（多设备同步播放）
 
 导航「其他 → 合奏」(`/ensemble`) 是一个与 Wallpaper 同款视觉的全屏共享播放器；服务端新增共享状态接口 `GET /api/ensemble`、`GET /api/ensemble/events`（SSE）、`POST /api/ensemble/command`（`select` / `enqueue` / `remove` / `play` / `pause` / `seek` / `next` / `ended` / `clear`），状态只在内存中：
@@ -522,6 +537,8 @@ public/
   app.js         路由、网格、查看器、播放器、歌词同步
   ensemble.js    合奏页面（共享播放器 + 搜索点歌 + 队列）
   ensemble.css   合奏全屏样式（Wallpaper 视觉）
+  newyear.js     跨年彩蛋（页脚倒计时 / 全屏倒计时 / 零点烟花）
+  newyear.css    跨年彩蛋样式
   styles.css     终末地风味布局与响应式
   assets/        Saira、endfield.css、等高线、图标
   fonts/         MiSans（来自参考工程，许可见目录内 PDF）
@@ -652,6 +669,7 @@ APK 构建需要 JDK 17 与 Android SDK 35（build-tools 35、platform 35），�
 - 竖屏播放器 / 正在播放修复：主题侧栏偏移只在桌面断点生效，手机播放条不再被挤成窄条；正在播放的封面、标题与笔记区改为正常网格流。横屏短视口下正在播放弹窗压缩并独立滚动，频谱/波形使用对比度更高的 `--ef-viz-accent`，不再粉底粉字。
 - Wallpaper Engine 网页壁纸：[`docs/WALLPAPER.md`](docs/WALLPAPER.md) — `wallpaper/efmd-wallpaper/` 的安装、属性表、数据源（音频 / LRC 歌词 / 封面）、封面取色、频谱与 MuMu/浏览器验证记录；`node scripts/make-wallpaper-preview.mjs` 可重新生成 `preview.jpg`。
 - 合奏 / Ensemble：[`docs/ENSEMBLE.md`](docs/ENSEMBLE.md) — `/ensemble` 页面、`/api/ensemble` 共享状态与 SSE 接口、`select/enqueue/play/pause/seek/next/ended/clear` 命令、队列语义、两设备 + Wallpaper 同步验证（`node scripts/test-ensemble.mjs`）。
+- 跨年彩蛋：[`docs/NEWYEAR.md`](docs/NEWYEAR.md) — 页脚倒计时 chip、全屏倒计时与 10 秒预演、零点烟花庆祝、特效关闭静态模式、`/ensemble` 页脚 chip 联动、Wallpaper 倒计时时钟与零点卡片；验证脚本 `node scripts/test-newyear.mjs`。
 - 扩展开法：[`docs/EXTENSIONS.md`](docs/EXTENSIONS.md)，把 `.mjs` 放进 `extensions/` 即可挂载到 `/api/ext/<id>`。
 - 插件安装 / 配置 / 导航入口：[`docs/PLUGINS.md`](docs/PLUGINS.md)，本机后台 `http://127.0.0.1:8788`。
 - **图片编辑插件（`plugins/image-editor.mjs`）**：入口「插件 → 图片编辑」。浏览器 Canvas 裁剪 / 旋转 / 翻转 / 缩放 / 10 项调色 / 8 个滤镜预设，导出 JPEG / PNG / WebP 并另存到媒体库（不覆盖原图）。图片查看器右上角的「图片编辑」「AI 重绘」按钮已按需求移除。说明见 [`docs/IMAGE-EDITOR.md`](docs/IMAGE-EDITOR.md)。

@@ -43,7 +43,7 @@
 index.html?server=http://127.0.0.1:8787&folder=demo&shuffle=0
 ```
 
-支持 `?server=`、`?folder=`、`?shuffle=0|1`、`?volume=`、`?vizstyle=bars|wave`、`?tintfromcover=0`、`?followtheme=0`、`?showviz=0`、`?ensemble=0`（关闭合奏同步）调试参数；方向键切歌、空格暂停（合奏同步中忽略）。
+支持 `?server=`、`?folder=`、`?shuffle=0|1`、`?volume=`、`?vizstyle=bars|wave`、`?tintfromcover=0`、`?followtheme=0`、`?showviz=0`、`?ensemble=0`（关闭合奏同步）、`?newyear=burst|0`（预览/关闭跨年彩蛋）调试参数；方向键切歌、空格暂停（合奏同步中忽略）。
 
 在仓库根目录可用 `node scripts/make-wallpaper-preview.mjs` 重新生成 `preview.jpg` 并跑一遍主题色/封面色/无封面回退/歌词/布局冒烟测试（需要 EFMD 运行中且存在 `demo`、`04 观测站电台` 示例媒体；无封面曲目从当前媒体库动态寻找）。
 
@@ -52,5 +52,6 @@ index.html?server=http://127.0.0.1:8787&folder=demo&shuffle=0
 - 音乐由壁纸自身的 `<audio>` 播放；画框封面、纸墨布局、频谱、歌词同步与播放进度都在壁纸内独立渲染。
 - 实时频谱只保留在 Wallpaper：`showviz` 默认开启，`vizstyle` 可选平面柱条或波形；网页端合奏页已不带频谱。
 - 合奏同步使用 EFMD 服务端 `/api/ensemble`（SSE + REST）；需要 EFMD 关闭登录保护。
+- 跨年彩蛋：12/20 – 12/31 右上角时钟下方显示 `距 2027 · HH:MM:SS` 倒计时，01/01 – 01/05 显示 `2027 新年快乐`；零点自动弹出纸墨风「2027 新年快乐」卡片 14 秒。`?newyear=burst` 可立即预览，`?newyear=0` 关闭；`EFMD_WALLPAPER.newyearBurst(year)` / `.hideNewyearBurst()` 手动控制。
 - EFMD 未启动时显示重连卡片并每 5 秒自动重试。
 - 字体：Saira（SIL OFL）与 MiSans，许可文本见 `assets/fonts/`。

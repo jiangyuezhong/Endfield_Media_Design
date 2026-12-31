@@ -789,6 +789,109 @@ html[data-wp-mode='dark'] .paper__contour {
 .hide-clock .clock { display: none; }
 .hide-lyrics .lyrics { display: none; }
 
+/* ------------------------------------------------------------- new year */
+
+.clock__date.is-ny {
+  color: var(--wp-ink);
+  font-variant-numeric: tabular-nums;
+}
+.clock__date.is-ny::before {
+  content: "";
+  display: inline-block;
+  width: 0.36rem;
+  height: 0.36rem;
+  margin-right: 0.4rem;
+  vertical-align: 0.08em;
+  background: var(--wp-signal);
+}
+
+.ny-burst {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.ny-burst.is-on {
+  opacity: 1;
+}
+.ny-burst__rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(92vw, 92vh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(var(--accent-rgb), 0.24) 0deg 4deg, transparent 4deg 14deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 26%, #000 36%, transparent 70%);
+  mask-image: radial-gradient(circle, transparent 26%, #000 36%, transparent 70%);
+  animation: nyb-spin 40s linear infinite;
+}
+.ny-burst__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(1rem, 3vh, 2.2rem) clamp(1.6rem, 4vw, 4rem) clamp(1.1rem, 3vh, 2.4rem);
+  border: 1px solid var(--wp-ink);
+  border-top: 4px solid var(--wp-signal);
+  background: var(--wp-panel);
+  box-shadow: 12px 12px 0 color-mix(in srgb, var(--wp-ink) 12%, transparent);
+  text-align: center;
+  animation: nyb-pop 0.7s cubic-bezier(0.16, 0.8, 0.24, 1) both;
+}
+.ny-burst__eyebrow {
+  margin: 0;
+  font: 700 clamp(0.5rem, 0.9vw, 0.62rem) / 1 var(--font-ui);
+  font-stretch: 112%;
+  letter-spacing: 0.3em;
+  color: var(--wp-ink-2);
+}
+.ny-burst__year {
+  margin-top: clamp(0.2rem, 1vh, 0.6rem);
+  font: 800 clamp(4rem, 16vw, 11.5rem) / 0.9 var(--font-ui);
+  font-stretch: 125%;
+  letter-spacing: 0.02em;
+  color: var(--wp-ink);
+}
+.ny-burst__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.5rem, 1.2vh, 0.75rem);
+  margin-top: clamp(0.5rem, 1.4vh, 0.9rem);
+}
+.ny-burst__text strong {
+  font: 800 clamp(1.2rem, 3.4vw, 2.4rem) / 1.1 var(--font-cn);
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  color: var(--wp-ink);
+}
+.ny-burst__text span {
+  padding: 0.34rem 0.7rem;
+  background: var(--wp-signal);
+  color: var(--wp-on-signal);
+  font: 700 clamp(0.52rem, 1vw, 0.68rem) / 1 var(--font-ui);
+  font-stretch: 112%;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+}
+@keyframes nyb-pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nyb-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-burst__rays { animation: none; }
+  .ny-burst__card { animation: none; }
+}
+
 /* -------------------------------------------------------------- responsive */
 
 @media (max-width: 980px), (max-aspect-ratio: 1 / 1) {

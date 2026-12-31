@@ -82,7 +82,9 @@
     overlayTitle: $('overlayTitle'),
     overlayText: $('overlayText'),
     overlayBtn: $('overlayBtn'),
-    toast: $('toast')
+    toast: $('toast'),
+    nyBurst: $('nyBurst'),
+    nyBurstYear: $('nyBurstYear')
   };
 
   function clamp(value, min, max) {
@@ -155,6 +157,10 @@
     lastTimeText: '',
     lastDurText: '',
     failCount: 0,
+    nyDisabled: false,
+    nyBurstShown: false,
+    nyYear: null,
+    nyTimer: null,
     mode: 'own',
     shared: {
       enabled: true,
@@ -1322,7 +1328,78 @@
       week = '';
     }
     var dateText = d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate());
-    els.clockDate.textContent = state.locale.indexOf('zh') === 0 ? dateText + ' · ' + week : dateText + ' · ' + week.toUpperCase();
+    var dateLine = state.locale.indexOf('zh') === 0 ? dateText + ' · ' + week : dateText + ' · ' + week.toUpperCase();
+    if (state.nyDisabled) {
+      els.clockDate.textContent = dateLine;
+      els.clockDate.classList.remove('is-ny');
+      return;
+    }
+    var ny = newYearInfo(d);
+    if (ny.kind === 'countdown') {
+      els.clockDate.textContent = '距 ' + ny.year + ' · ' + ny.compact;
+      els.clockDate.classList.add('is-ny');
+    } else if (ny.kind === 'newyear') {
+      els.clockDate.textContent = ny.year + ' 新年快乐';
+      els.clockDate.classList.add('is-ny');
+    } else {
+      els.clockDate.textContent = dateLine;
+      els.clockDate.classList.remove('is-ny');
+    }
+    checkNewYearBurst(d);
+  }
+
+  // ---------------------------------------------------------------------------
+  // New Year easter egg: countdown in the clock line + a card at midnight
+  // ---------------------------------------------------------------------------
+  function nyCompactLeft(ms) {
+    var total = Math.floor(Math.max(0, ms) / 1000);
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var mins = Math.floor((total % 3600) / 60);
+    var secs = total % 60;
+    var hms = pad2(hours) + ':' + pad2(mins) + ':' + pad2(secs);
+    return days > 0 ? days + '天 ' + hms : hms;
+  }
+
+  function newYearInfo(d) {
+    var m = d.getMonth();
+    var day = d.getDate();
+    if (m === 11 && day >= 20) {
+      var y = d.getFullYear() + 1;
+      var target = new Date(y, 0, 1, 0, 0, 0, 0).getTime();
+      return { kind: 'countdown', year: y, at: target, compact: nyCompactLeft(target - d.getTime()) };
+    }
+    if (m === 0 && day <= 5) return { kind: 'newyear', year: d.getFullYear() };
+    return { kind: 'none' };
+  }
+
+  function checkNewYearBurst(d) {
+    if (state.nyBurstShown) return;
+    if (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() === 0 && d.getMinutes() < 5) {
+      showNewYearBurst(d.getFullYear());
+    }
+  }
+
+  function showNewYearBurst(year) {
+    if (!els.nyBurst) return;
+    state.nyBurstShown = true;
+    state.nyYear = year;
+    if (els.nyBurstYear) els.nyBurstYear.textContent = String(year);
+    els.nyBurst.hidden = false;
+    els.nyBurst.classList.remove('is-on');
+    void els.nyBurst.offsetWidth;
+    els.nyBurst.classList.add('is-on');
+    clearTimeout(state.nyTimer);
+    state.nyTimer = setTimeout(function () { hideNewYearBurst(); }, 14000);
+  }
+
+  function hideNewYearBurst() {
+    clearTimeout(state.nyTimer);
+    state.nyTimer = null;
+    state.nyYear = null;
+    if (!els.nyBurst) return;
+    els.nyBurst.classList.remove('is-on');
+    els.nyBurst.hidden = true;
   }
 
   function startClock() {
@@ -1839,7 +1916,15 @@
     if (window.__efmdWallpaperPaused) state.enginePaused = true;
 
     try {
-      if (new URLSearchParams(window.location.search).get('ensemble') === '0') state.shared.enabled = false;
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('ensemble') === '0') state.shared.enabled = false;
+      var nyFlag = String(params.get('newyear') || '').toLowerCase();
+      if (nyFlag === '0' || nyFlag === 'off') state.nyDisabled = true;
+      else if (nyFlag === 'burst') {
+        var nyNow = new Date();
+        showNewYearBurst(nyNow.getMonth() === 11 ? nyNow.getFullYear() + 1 : nyNow.getFullYear());
+      }
+      if (state.nyDisabled && els.clockDate) els.clockDate.classList.remove('is-ny');
     } catch (e) {}
 
     requestAnimationFrame(frame);
@@ -1878,6 +1963,9 @@
           artist: state.track ? state.track.artist : null,
           lyricIndex: state.lyricIndex,
           lyricLines: state.lyrics.length,
+          clockDate: els.clockDate ? els.clockDate.textContent : '',
+          newyearPreview: state.nyYear,
+          newyearBurst: Boolean(els.nyBurst && !els.nyBurst.hidden),
           vizSource: viz.source,
           accent: document.documentElement.style.getPropertyValue('--accent-rgb').trim(),
           accentSource: state.accentSource,
@@ -1893,6 +1981,8 @@
       prev: function () { playTrack(prevIndex()); },
       playAt: function (index) { playTrack(Number(index) || 0); },
       refresh: function () { restartFromScratch(); },
+      newyearBurst: function (year) { showNewYearBurst(Number(year) || (new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear())); },
+      hideNewyearBurst: hideNewYearBurst,
       seek: function (seconds) {
         if (isFinite(Number(seconds))) {
           try { audio.currentTime = Math.max(0, Number(seconds)); } catch (e) {}

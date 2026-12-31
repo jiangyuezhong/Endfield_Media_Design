@@ -2,7 +2,7 @@
 
 源码在 [`wallpaper/efmd-wallpaper/`](../wallpaper/efmd-wallpaper/)，是一个可直接导入 **Wallpaper Engine** 的 Web Wallpaper（`project.json` + `index.html` + `style.css` + `app.js` + 本地字体/预览图），不依赖构建步骤和外部 CDN。
 
-它把 EFMD 媒体库当成壁纸内容源：自动播放音乐、读取同名 LRC 歌词、加载封面，并显示实时频谱、播放进度和本地时钟。视觉采用与 EFMD 一致的**纸墨工业设计语言**，并读取当前 EFMD 主题配色。
+它把 EFMD 媒体库当成壁纸内容源：自动播放音乐、读取同名 LRC 歌词、加载封面，并显示实时频谱、播放进度和本地时钟。视觉采用与 EFMD 一致的**纸墨工业设计语言**，并读取当前 EFMD 主题配色。12 月下旬时钟会变成跨年倒计时，零点弹出新年卡片（见下文「跨年彩蛋」）。
 
 ![Wallpaper 预览](screens/wallpaper-preview.png)
 
@@ -91,8 +91,9 @@
 - **播放流程**：随机或从第一首开始 → `audio.src = server + '/media/' + id` → `play()`；`ended` 自动下一首，出错时探测 `/api/ping` 判断是服务离线还是单曲损坏，离线切到重连卡片，单曲失败则跳下一首。
 - **主题读取**：`applyActiveTheme()` 只使用主题颜色 token，不执行主题携带的 CSS/JS、不加载主题背景视频；壁纸保持自身 EFMD 版式。每次刷新递增 `themeSeq` 丢弃过期响应；服务断开时回退默认 EFMD 配色并保留重连能力。
 - **合奏模式**：SSE / 15s 校准 / 断线 2s 轮询 `/api/ensemble`；共享曲目有效时（`active:true`）暂停自有列表，按 `positionMs + 本地经过时间` 计算目标进度，偏差 >1.25s 自动 seek；播放/暂停命令立即生效；曲目播完向 `/api/ensemble/command` 上报 `ended`（带 `trackId` + `revision`，多设备只生效一次）；共享状态清空后重新拉取自己的媒体库播放列表。`?ensemble=0` 可关闭同步用于本地固定预览。
-- **性能**：没有全屏 `filter: blur()` / 粒子循环；背景为平面纸色 + 静态等高线 SVG。频谱按 `fps` 属性限制；`setPaused(true)` 时停止绘制与时钟。可关闭频谱或减小歌词字号以节省 GPU。
-- **调试 API**：`window.EFMD_WALLPAPER` 暴露 `state`（含 `mode: 'own'|'shared'`、`themeId`、`themeLoaded`、`themeAccent`、`accentSource: 'cover'|'theme'|'manual'`、`paper`、`ink`、`sharedRevision`、`sharedQueue`、`sharedTargetMs` 等），以及 `next()`、`prev()`、`playAt(i)`、`refresh()`、`seek(seconds)`、`debug()`；也支持方向键切歌、空格暂停（普通浏览器预览可用；合奏模式下忽略）。URL 参数 `?server=...&folder=...&shuffle=0&vizstyle=wave&volume=35&tintfromcover=0&followtheme=0&ensemble=0` 便于本地测试。
+- **跨年彩蛋**：`updateClock()` 在 12/20 – 12/31 把时钟日期行替换为 `距 <次年> · HH:MM:SS`（超过 1 天 `N天 HH:MM:SS`），01/01 – 01/05 显示 `<新年> 新年快乐`；零点（00:00–00:05 内任意一次时钟刷新）弹出 `#nyBurst` 纸墨卡片：放射光（`repeating-conic-gradient` + 慢速旋转）+ 面板 + 大年份 + `新年快乐` + 琥珀 `HAPPY NEW YEAR` 标签，14 秒后自动收起；`?newyear=burst` 可立即预览、`?newyear=0` 关闭整套逻辑。`EFMD_WALLPAPER.newyearBurst(year)` / `.hideNewyearBurst()` 可手动触发 / 收起，`state.newyearBurst` / `state.newyearPreview` 反映当前状态。
+- **性能**：没有全屏 `filter: blur()` / 粒子循环；背景为平面纸色 + 静态等高线 SVG。频谱按 `fps` 属性限制；`setPaused(true)` 时停止绘制与时钟。可关闭频谱或减小歌词字号以节省 GPU。跨年卡片只在零点出现 14 秒，关掉 `prefers-reduced-motion` 下不旋转不缩放入场。
+- **调试 API**：`window.EFMD_WALLPAPER` 暴露 `state`（含 `mode: 'own'|'shared'`、`themeId`、`themeLoaded`、`themeAccent`、`accentSource: 'cover'|'theme'|'manual'`、`paper`、`ink`、`sharedRevision`、`sharedQueue`、`sharedTargetMs` 等），以及 `next()`、`prev()`、`playAt(i)`、`refresh()`、`seek(seconds)`、`debug()`；也支持方向键切歌、空格暂停（普通浏览器预览可用；合奏模式下忽略）。URL 参数 `?server=...&folder=...&shuffle=0&vizstyle=wave&volume=35&tintfromcover=0&followtheme=0&ensemble=0&newyear=burst|0` 便于本地测试。
 - **字体许可**：Saira（SIL OFL，`assets/fonts/Saira-OFL.txt`）与 MiSans（`assets/fonts/MiSans-license.pdf`、`NOTICE.txt`）随壁纸目录原样附带。
 
 ## 本地验证 / 重新生成预览
@@ -121,4 +122,4 @@ node scripts/make-wallpaper-preview.mjs
 - 封面取色依赖 Canvas 读取跨域图片；EFMD 的 CORS 头已满足，但若通过其他反代去掉了 `Access-Control-Allow-Origin`，会回退到主题色（或离线 `accent`），频谱 Web Audio 也可能退回系统音频/装饰波形。
 - 网易云下载的歌曲若没有内嵌封面，会显示 EFMD 暂无封面占位并采用主题色作为强调色，属正常情况。
 - 壁纸不负责拉起 EFMD 服务；请把 EFMD 设为开机启动，或让壁纸显示重连卡片等待服务恢复。
-- Wallpaper Engine 会缓存 `file://` 的脚本和样式；覆盖更新壁纸项目文件后，请用 Wallpaper Engine 的「打开壁纸」/重新选择该壁纸（或重启 Wallpaper Engine）让新版本生效。源码已给 `app.js` / `style.css` 加 `?v=1.4.1` 版本参数来避开旧缓存。若合奏同步不跟随，先确认壁纸页脚显示的服务器地址与网页 `/ensemble` 打开的服务器是同一台，再检查 `serverurl` 属性。
+- Wallpaper Engine 会缓存 `file://` 的脚本和样式；覆盖更新壁纸项目文件后，请用 Wallpaper Engine 的「打开壁纸」/重新选择该壁纸（或重启 Wallpaper Engine）让新版本生效。源码已给 `app.js` / `style.css` 加 `?v=1.4.1-ny` 版本参数来避开旧缓存。若合奏同步不跟随，先确认壁纸页脚显示的服务器地址与网页 `/ensemble` 打开的服务器是同一台，再检查 `serverurl` 属性。
